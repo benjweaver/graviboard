@@ -6,7 +6,7 @@
     <key>items</key>
     <array>
         <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Shake</string><key>footerText</key><string>Uses the system shake curve (ignoring vertical desk taps on iPhone) to drop or snap icons back. Accelerometer monitoring runs only while the Home Screen is unlocked and visible.</string></dict>
-        <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Shake to Toggle</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>ShakeToToggle</string><key>default</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Shake to Toggle</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>ShakeToToggle</string><key>default</key><false/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
         <dict>
             <key>cell</key><string>PSSegmentCell</string><key>label</key><string>Shake Sensitivity</string>
             <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>ShakeSensitivity</string><key>default</key><integer>1</integer>
@@ -44,11 +44,18 @@
             <key>validValues</key><array><integer>0</integer><integer>2</integer></array>
             <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
         </dict>
-        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Status Bar</string><key>footerText</key><string>Classic Graviboard trigger: double-tap or hold the top status bar area on the Home Screen to toggle.</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>id</key><string>StatusBarGroup</string><key>label</key><string>Status Bar</string><key>footerText</key><string>Double-tap, hold, or 3D Touch the top status bar area on the Home Screen to toggle. 3D Touch uses the 3D Touch Sensitivity setting above so the Home Screen stays free for 3D Touch icon play.</string></dict>
         <dict>
-            <key>cell</key><string>PSSegmentCell</string><key>label</key><string>Status Bar Trigger</string>
-            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>StatusBarTrigger</string><key>default</key><integer>0</integer>
-            <key>validTitles</key><array><string>Off</string><string>Double Tap</string><string>Long Press</string></array>
+            <key>cell</key><string>PSSegmentCell</string><key>id</key><string>StatusBarTrigger3D</string><key>label</key><string>Status Bar Trigger</string>
+            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>StatusBarTrigger</string><key>default</key><integer>2</integer>
+            <key>validTitles</key><array><string>Off</string><string>Double Tap</string><string>Hold</string><string>3D Touch</string></array>
+            <key>validValues</key><array><integer>0</integer><integer>1</integer><integer>2</integer><integer>3</integer></array>
+            <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
+        </dict>
+        <dict>
+            <key>cell</key><string>PSSegmentCell</string><key>id</key><string>StatusBarTriggerStandard</string><key>label</key><string>Status Bar Trigger</string>
+            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>StatusBarTrigger</string><key>default</key><integer>2</integer>
+            <key>validTitles</key><array><string>Off</string><string>Double Tap</string><string>Hold</string></array>
             <key>validValues</key><array><integer>0</integer><integer>1</integer><integer>2</integer></array>
             <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
         </dict>

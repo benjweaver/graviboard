@@ -1,3 +1,8 @@
+## 0.1.1 - 2026-12-11
+
+- Added **3D Touch** as a Status Bar trigger option on hardware with 3D Touch displays (respecting 3D Touch Sensitivity and Light impact haptics), so the Home Screen itself can stay free for 3D Touch icon play.
+- Updated out-of-the-box defaults to Status Bar **Hold** enabled, **Shake to Toggle** off, and **Allow App Launch** off for cleaner day-one behavior.
+
 ## 0.1.0 - 2026-12-11
 
 - Initial open-source rootless release (`dev.benjweaver.graviboard`) for iOS 15 through 18.7, ready for iOS 26 and 27+.

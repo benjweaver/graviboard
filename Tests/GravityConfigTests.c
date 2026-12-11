@@ -7,12 +7,12 @@
 static void test_defaults_and_clamping(void) {
     GBConfig d = gb_config_default();
     assert(d.enabled == true);
-    assert(d.shake_to_toggle == true);
+    assert(d.shake_to_toggle == false);
     assert(d.shake_sensitivity == GBShakeSensitivityMedium);
     assert(d.wallpaper_tap_trigger == GBWallpaperTapOff);
     assert(d.wallpaper_press_trigger == GBWallpaperPressOff);
     assert(d.wallpaper_3d_touch_sensitivity == GB3DTouchSensitivityMedium);
-    assert(d.status_bar_trigger == GBStatusBarTriggerOff);
+    assert(d.status_bar_trigger == GBStatusBarTriggerLongPress);
     assert(d.auto_reset_seconds == 0);
     assert(d.always_active == false);
     assert(d.gravity_mode == GBGravityModeMotion);
@@ -28,7 +28,7 @@ static void test_defaults_and_clamping(void) {
     assert(fabs(d.finger_force - 1.0) < 1e-9);
     assert(d.touch_mode == GBTouchModeGrab);
     assert(d.hide_labels == true);
-    assert(d.allow_app_launch == true);
+    assert(d.allow_app_launch == false);
     assert(d.show_hud == false);
 
     assert(fabs(gb_gravity_accel_pts_per_sec2(0.0)) < 1e-9);
@@ -55,7 +55,7 @@ static void test_defaults_and_clamping(void) {
     assert(clamped.wallpaper_tap_trigger == GBWallpaperTapOff);
     assert(clamped.wallpaper_press_trigger == GBWallpaperPressOff);
     assert(clamped.wallpaper_3d_touch_sensitivity == GB3DTouchSensitivityMedium);
-    assert(clamped.status_bar_trigger == GBStatusBarTriggerOff);
+    assert(clamped.status_bar_trigger == GBStatusBarTriggerLongPress);
     assert(clamped.gravity_mode == GBGravityModeMotion);
     assert(clamped.touch_mode == GBTouchModeGrab);
     assert(clamped.auto_reset_seconds == 0);
@@ -69,8 +69,10 @@ static void test_defaults_and_clamping(void) {
     GBConfig zero_g = d;
     zero_g.gravity_strength = 0.0;
     zero_g.auto_reset_seconds = 30;
+    zero_g.status_bar_trigger = GBStatusBarTrigger3DTouch;
     assert(fabs(gb_config_clamp(zero_g).gravity_strength) < 1e-9);
     assert(gb_config_clamp(zero_g).auto_reset_seconds == 30);
+    assert(gb_config_clamp(zero_g).status_bar_trigger == GBStatusBarTrigger3DTouch);
 }
 
 static void test_os_version_support(void) {

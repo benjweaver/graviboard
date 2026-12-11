@@ -15,12 +15,12 @@ static double gb_clamp_double(double value, double low, double high, double fall
 GBConfig gb_config_default(void) {
     GBConfig config = {
         .enabled = true,
-        .shake_to_toggle = true,
+        .shake_to_toggle = false,
         .shake_sensitivity = GBShakeSensitivityMedium,
         .wallpaper_tap_trigger = GBWallpaperTapOff,
         .wallpaper_press_trigger = GBWallpaperPressOff,
         .wallpaper_3d_touch_sensitivity = GB3DTouchSensitivityMedium,
-        .status_bar_trigger = GBStatusBarTriggerOff,
+        .status_bar_trigger = GBStatusBarTriggerLongPress,
         .auto_reset_seconds = 0,
         .always_active = false,
         .gravity_mode = GBGravityModeMotion,
@@ -36,7 +36,7 @@ GBConfig gb_config_default(void) {
         .finger_force = 1.0,
         .touch_mode = GBTouchModeGrab,
         .hide_labels = true,
-        .allow_app_launch = true,
+        .allow_app_launch = false,
         .impact_haptics = true,
         .show_hud = false,
         .diagnostic_logging = false,
@@ -63,7 +63,7 @@ GBConfig gb_config_clamp(GBConfig config) {
         config.wallpaper_3d_touch_sensitivity = defaults.wallpaper_3d_touch_sensitivity;
     }
     if (config.status_bar_trigger < GBStatusBarTriggerOff ||
-        config.status_bar_trigger > GBStatusBarTriggerLongPress) {
+        config.status_bar_trigger > GBStatusBarTrigger3DTouch) {
         config.status_bar_trigger = defaults.status_bar_trigger;
     }
     if (config.gravity_mode < GBGravityModeMotion ||

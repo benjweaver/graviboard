@@ -68,14 +68,21 @@ static void GBNotifyPreferencesChanged(void) {
         for (PSSpecifier *spec in loaded) {
             NSString *identifier = spec.identifier;
             if (supports3D) {
-                if ([identifier isEqualToString:@"WallpaperPressTriggerHapticOnly"]) continue;
+                if ([identifier isEqualToString:@"WallpaperPressTriggerHapticOnly"] ||
+                    [identifier isEqualToString:@"StatusBarTriggerStandard"]) {
+                    continue;
+                }
             } else {
                 if ([identifier isEqualToString:@"WallpaperPressTrigger3D"] ||
-                    [identifier isEqualToString:@"Wallpaper3DTouchSensitivity"]) {
+                    [identifier isEqualToString:@"Wallpaper3DTouchSensitivity"] ||
+                    [identifier isEqualToString:@"StatusBarTrigger3D"]) {
                     continue;
                 }
                 if ([identifier isEqualToString:@"WallpaperPressGroup"]) {
                     [spec setProperty:@"Long-press empty wallpaper between icons to toggle gravity. (3D Touch is available on devices with physical 3D Touch hardware.)"
+                               forKey:@"footerText"];
+                } else if ([identifier isEqualToString:@"StatusBarGroup"]) {
+                    [spec setProperty:@"Double-tap or hold the top status bar area on the Home Screen to toggle."
                                forKey:@"footerText"];
                 }
             }

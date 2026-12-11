@@ -35,6 +35,7 @@ typedef enum {
     GBStatusBarTriggerOff = 0,
     GBStatusBarTriggerDoubleTap = 1,
     GBStatusBarTriggerLongPress = 2,
+    GBStatusBarTrigger3DTouch = 3,
 } GBStatusBarTrigger;
 
 typedef enum {

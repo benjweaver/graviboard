@@ -667,25 +667,43 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
     [self discoverAndAttachStatusBarWindows];
 }
 
+- (BOOL)isStatusBarTriggerEnabledForView:(UIView *)view {
+    if (!_config.enabled) return NO;
+    switch (_config.status_bar_trigger) {
+        case GBStatusBarTriggerDoubleTap:
+        case GBStatusBarTriggerLongPress:
+            return YES;
+        case GBStatusBarTrigger3DTouch:
+            return GBDeviceSupports3DTouchForView(view);
+        case GBStatusBarTriggerOff:
+        default:
+            return NO;
+    }
+}
+
 - (void)ensureStatusBarRecognizerForHostView:(UIView *)hostView {
     if (!hostView) return;
     UIGestureRecognizer *existingStatus = [_statusBarRecognizers objectForKey:hostView];
-    BOOL enableStatus = _config.enabled && (_config.status_bar_trigger != GBStatusBarTriggerOff);
+    BOOL enableStatus = [self isStatusBarTriggerEnabledForView:hostView];
     if (!enableStatus) {
         if (existingStatus) existingStatus.enabled = NO;
         return;
     }
 
-    BOOL wantLongPress = (_config.status_bar_trigger == GBStatusBarTriggerLongPress);
-    BOOL isLongPress = [existingStatus isKindOfClass:[UILongPressGestureRecognizer class]];
-    if (existingStatus && (wantLongPress != isLongPress)) {
+    Class desiredClass = [UITapGestureRecognizer class];
+    if (_config.status_bar_trigger == GBStatusBarTriggerLongPress) {
+        desiredClass = [UILongPressGestureRecognizer class];
+    } else if (_config.status_bar_trigger == GBStatusBarTrigger3DTouch) {
+        desiredClass = [GBForcePressGestureRecognizer class];
+    }
+    if (existingStatus && ![existingStatus isKindOfClass:desiredClass]) {
         [hostView removeGestureRecognizer:existingStatus];
         [_statusBarRecognizers removeObjectForKey:hostView];
         existingStatus = nil;
     }
 
     if (!existingStatus) {
-        if (wantLongPress) {
+        if (_config.status_bar_trigger == GBStatusBarTriggerLongPress) {
             UILongPressGestureRecognizer *lp =
                 [[UILongPressGestureRecognizer alloc] initWithTarget:self
                                                               action:@selector(handleTriggerRecognizer:)];
@@ -694,6 +712,16 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
             lp.cancelsTouchesInView = NO;
             lp.delegate = self;
             existingStatus = lp;
+        } else if (_config.status_bar_trigger == GBStatusBarTrigger3DTouch) {
+            GBForcePressGestureRecognizer *fp =
+                [[GBForcePressGestureRecognizer alloc] initWithTarget:self
+                                                               action:@selector(handleTriggerRecognizer:)];
+            fp.allowableMovement = 18.0;
+            fp.cancelsTouchesInView = YES;
+            fp.delaysTouchesBegan = NO;
+            fp.delaysTouchesEnded = NO;
+            fp.delegate = self;
+            existingStatus = fp;
         } else {
             UITapGestureRecognizer *sbTap =
                 [[UITapGestureRecognizer alloc] initWithTarget:self
@@ -710,11 +738,14 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
         [self logDiagnostic:@"Attached status bar trigger (%@) to %@",
          NSStringFromClass(existingStatus.class), NSStringFromClass(hostView.class)];
     }
+    if ([existingStatus isKindOfClass:[GBForcePressGestureRecognizer class]]) {
+        ((GBForcePressGestureRecognizer *)existingStatus).sensitivity = _config.wallpaper_3d_touch_sensitivity;
+    }
     existingStatus.enabled = YES;
 }
 
 - (BOOL)shouldInterceptStatusBarHitTestInWindow:(UIWindow *)window atPoint:(CGPoint)point {
-    if (!_config.enabled || _config.status_bar_trigger == GBStatusBarTriggerOff || !window) {
+    if (![self isStatusBarTriggerEnabledForView:window] || !window) {
         return NO;
     }
     if (![self isHomeScreenCurrentlyFrontmost]) return NO;
@@ -854,6 +885,15 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
         if (recognizer.state != UIGestureRecognizerStateRecognized) return;
     }
     if (!_config.enabled) return;
+    if ([recognizer isKindOfClass:[GBForcePressGestureRecognizer class]] &&
+        _config.impact_haptics &&
+        (CACurrentMediaTime() - _lastToggleTimestamp) >= 0.85) {
+        if (!_impactGenerator) {
+            _impactGenerator = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+        }
+        [_impactGenerator prepare];
+        [_impactGenerator impactOccurredWithIntensity:0.65];
+    }
     [self logDiagnostic:@"Trigger fired (%@) on %@",
      NSStringFromClass(recognizer.class), NSStringFromClass(recognizer.view.class)];
     [self toggle];
@@ -1854,7 +1894,8 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
        shouldReceiveTouch:(UITouch *)touch {
     if ([self isStatusBarGestureRecognizer:gestureRecognizer]) {
-        if (!_config.enabled || _config.status_bar_trigger == GBStatusBarTriggerOff) return NO;
+        UIView *host = gestureRecognizer.view;
+        if (!host || ![self isStatusBarTriggerEnabledForView:host]) return NO;
         if (![self isHomeScreenCurrentlyFrontmost]) return NO;
         if (!_active) {
             SBRootFolderView *rootView = [self activeRootFolderView];
@@ -1863,8 +1904,6 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
                 return NO;
             }
         }
-        UIView *host = gestureRecognizer.view;
-        if (!host) return NO;
         CGPoint pt = [touch locationInView:host];
         return pt.y >= 0.0 && pt.y <= [self statusBarBandHeightForView:host];
     }

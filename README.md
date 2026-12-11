@@ -8,7 +8,7 @@ Shake your device, press or tap empty wallpaper space, or tap/hold the status ba
 
 - **Custom C11 2D OBB physics engine (`Core/PhysicsWorld.c`)** — No `UIDynamicAnimator`. Sequential-impulse OBB collision solver with cached contact manifolds, X-axis sweep-and-prune broadphase, per-body sleeping, dirty-pose transform skipping (`gb_body_consume_render_pose`), Coulomb friction, air resistance damping, blast/explosion impulses, and multi-touch grab/attract/repel/tap-blast.
 - **GPU-snapshot `CALayer` stage (`GBPhysicsStageView`)** — Captures two-pass snapshots onto an overlay stage animated via `layer.affineTransform` without mutating `SBIconView.frame` or calling index-based layout setters, preserving iOS 18 free-form grids, widgets, folders, and dock icons down to the full bottom corners while suppressing Home Screen hold-to-edit while active.
-- **Authentic shake & rich triggers** — `UIMotionEvent`-matched 50 Hz high-pass shake detection (`Core/ShakeDetector.c`) with Home Screen Shake-to-Undo alert suppression, Wallpaper Press (**3D Touch** with Light/Medium/Firm sensitivity on supported hardware, plus **Haptic Touch**), universal `SBStatusBarWindow` triggers across Classic, Notched, Dynamic Island, and iPad status bars, wallpaper multi-tap, Always Active, and Auto-Reset timer.
+- **Sensible defaults & rich triggers** — Starts with Status Bar **Hold** enabled (`Shake to Toggle` and `Allow App Launch` off by default), plus universal `SBStatusBarWindow` triggers across Classic, Notched, Dynamic Island, and iPad status bars (Double Tap, Hold, and **3D Touch** on supported hardware), `UIMotionEvent`-matched 50 Hz high-pass shake detection (`Core/ShakeDetector.c`) with Home Screen Shake-to-Undo alert suppression, Wallpaper Press (**3D Touch** with Light/Medium/Firm sensitivity on supported hardware, plus **Haptic Touch**), wallpaper multi-tap, Always Active, and Auto-Reset timer.
 - **Forward-compatible guarded hooks** — Every SpringBoard hook in `Tweak/Tweak.xm` is isolated in its own Logos `%group` initialized only when `NSClassFromString` and `class_getInstanceMethod` confirm the target selector exists, paired with Darwin notifications (`com.apple.springboard.lockstate`, `com.apple.springboard.hasBlankedScreen`) and `UIApplicationProtectedDataWillBecomeUnavailable`.
 - **Settings & live physics sandbox (`Preferences/`)** — Instant live updates without respringing, Moon/Earth/Jupiter presets, and an interactive **Test Gravity** sandbox inside Settings.
 - **Full APT depiction (`Depiction/`)** — Ready-to-publish `package.json`, `sileo.json`, `changelog.md`, icon, header (`1290×806`), banner (`789×444`), and on-device screenshots matching `apt.benjweaver.dev`.
@@ -20,10 +20,10 @@ Requires macOS with Xcode, Theos (`~/theos` or `$THEOS`), `ldid`, `shellcheck`, 
 ```sh
 ./scripts/test-core.sh
 ./scripts/build-packages.sh
-./scripts/test-release.sh packages/rootless/dev.benjweaver.graviboard_0.1.0_iphoneos-arm64.deb
+./scripts/test-release.sh packages/rootless/dev.benjweaver.graviboard_0.1.1_iphoneos-arm64.deb
 ```
 
-The rootless `.deb` is written to `packages/rootless/dev.benjweaver.graviboard_0.1.0_iphoneos-arm64.deb`.
+The rootless `.deb` is written to `packages/rootless/dev.benjweaver.graviboard_0.1.1_iphoneos-arm64.deb`.
 
 ## Documentation
 
