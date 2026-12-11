@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>title</key><string>Physics</string>
+    <key>items</key>
+    <array>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Gravity Mode</string><key>footerText</key><string>Motion combines tilt with jolts. Tilt ignores jolts. Down, Up (anti-gravity), and Zero-G keep gravity fixed without motion tracking.</string></dict>
+        <dict>
+            <key>cell</key><string>PSSegmentCell</string><key>label</key><string>Gravity Mode</string>
+            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>GravityMode</string><key>default</key><integer>0</integer>
+            <key>validTitles</key><array><string>Motion</string><string>Tilt</string><string>Down</string><string>Up</string><string>Zero-G</string></array>
+            <key>validValues</key><array><integer>0</integer><integer>1</integer><integer>2</integer><integer>3</integer><integer>4</integer></array>
+            <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
+        </dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Gravity Strength</string><key>footerText</key><string>0.0 is Zero-G, 0.17 is Moon, 1.0 is Earth, and 2.5 is Jupiter.</string></dict>
+        <dict><key>cell</key><string>PSSliderCell</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>GravityStrength</string><key>default</key><real>1.0</real><key>min</key><real>0.0</real><key>max</key><real>3.0</real><key>showValue</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSButtonCell</string><key>label</key><string>Preset: Moon (0.17g)</string><key>action</key><string>applyMoonPreset:</string></dict>
+        <dict><key>cell</key><string>PSButtonCell</string><key>label</key><string>Preset: Earth (1.0g)</string><key>action</key><string>applyEarthPreset:</string></dict>
+        <dict><key>cell</key><string>PSButtonCell</string><key>label</key><string>Preset: Jupiter (2.5g)</string><key>action</key><string>applyJupiterPreset:</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Bounciness</string></dict>
+        <dict><key>cell</key><string>PSSliderCell</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>Bounciness</string><key>default</key><real>0.50</real><key>min</key><real>0.0</real><key>max</key><real>0.95</real><key>showValue</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Friction</string></dict>
+        <dict><key>cell</key><string>PSSliderCell</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>Friction</string><key>default</key><real>0.30</real><key>min</key><real>0.0</real><key>max</key><real>1.0</real><key>showValue</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Air Resistance</string></dict>
+        <dict><key>cell</key><string>PSSliderCell</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>AirResistance</string><key>default</key><real>0.04</real><key>min</key><real>0.0</real><key>max</key><real>0.50</real><key>showValue</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Initial Explosion Force</string><key>footerText</key><string>Controls how strongly icons scatter outward when gravity activates.</string></dict>
+        <dict><key>cell</key><string>PSSliderCell</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>ExplosionForce</string><key>default</key><real>130.0</real><key>min</key><real>0.0</real><key>max</key><real>600.0</real><key>showValue</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Touch Mode</string><key>footerText</key><string>Grab picks up icons directly; Attract and Repel create force fields; Blast scatters nearby icons on tap; Off disables touch physics while keeping app launches.</string></dict>
+        <dict>
+            <key>cell</key><string>PSSegmentCell</string><key>label</key><string>Touch Mode</string>
+            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>TouchMode</string><key>default</key><integer>0</integer>
+            <key>validTitles</key><array><string>Grab</string><string>Attract</string><string>Repel</string><string>Blast</string><string>Off</string></array>
+            <key>validValues</key><array><integer>0</integer><integer>1</integer><integer>2</integer><integer>3</integer><integer>4</integer></array>
+            <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
+        </dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Finger Force</string></dict>
+        <dict><key>cell</key><string>PSSliderCell</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>FingerForce</string><key>default</key><real>1.0</real><key>min</key><real>0.25</real><key>max</key><real>2.5</real><key>showValue</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Interactions</string></dict>
+        <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Allow Rotation</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>AllowRotation</string><key>default</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Finger Gravity</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>FingerGravity</string><key>default</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+    </array>
+</dict>
+</plist>

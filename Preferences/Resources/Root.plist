@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>title</key><string>Graviboard</string>
+    <key>items</key>
+    <array>
+        <dict><key>cell</key><string>PSGroupCell</string><key>footerText</key><string>Brings real-time 2D gravity physics to your Home Screen icons and widgets. Tested on iPhone XS Max with iOS 18.7; built for rootless iOS 15 and later, including iOS 26 and 27+.</string></dict>
+        <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Enable Graviboard</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>Enabled</string><key>default</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Setup &amp; Preview</string></dict>
+        <dict><key>cell</key><string>PSLinkCell</string><key>label</key><string>Triggers</string><key>detail</key><string>GBTriggersListController</string></dict>
+        <dict><key>cell</key><string>PSLinkCell</string><key>label</key><string>Physics</string><key>detail</key><string>GBPhysicsListController</string></dict>
+        <dict><key>cell</key><string>PSLinkCell</string><key>label</key><string>Test Gravity</string><key>detail</key><string>GBGravityTestController</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Home Screen Behavior</string><key>footerText</key><string>All changes apply live without respringing. Locking the screen, swiping pages, opening folders, or entering edit mode automatically resets icons.</string></dict>
+        <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Include Widgets</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>IncludeWidgets</string><key>default</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Include Dock Icons</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>IncludeDock</string><key>default</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Hide Icon Labels</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>HideLabels</string><key>default</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Allow App Launch</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>AllowAppLaunch</string><key>default</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string></dict>
+        <dict><key>cell</key><string>PSLinkCell</string><key>label</key><string>Advanced</string><key>detail</key><string>GBAdvancedListController</string></dict>
+    </array>
+</dict>
+</plist>

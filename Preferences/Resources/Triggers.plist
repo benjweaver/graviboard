@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>title</key><string>Triggers</string>
+    <key>items</key>
+    <array>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Shake</string><key>footerText</key><string>Uses the system shake curve (ignoring vertical desk taps on iPhone) to drop or snap icons back. Accelerometer monitoring runs only while the Home Screen is unlocked and visible.</string></dict>
+        <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Shake to Toggle</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>ShakeToToggle</string><key>default</key><true/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+        <dict>
+            <key>cell</key><string>PSSegmentCell</string><key>label</key><string>Shake Sensitivity</string>
+            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>ShakeSensitivity</string><key>default</key><integer>1</integer>
+            <key>validTitles</key><array><string>Light</string><string>Medium</string><string>Firm</string></array>
+            <key>validValues</key><array><integer>0</integer><integer>1</integer><integer>2</integer></array>
+            <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
+        </dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Wallpaper Tap</string><key>footerText</key><string>Tap empty wallpaper space between icons to toggle gravity without shaking.</string></dict>
+        <dict>
+            <key>cell</key><string>PSSegmentCell</string><key>label</key><string>Wallpaper Tap</string>
+            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>WallpaperTapTrigger</string><key>default</key><integer>0</integer>
+            <key>validTitles</key><array><string>Off</string><string>Double Tap</string><string>Triple Tap</string></array>
+            <key>validValues</key><array><integer>0</integer><integer>1</integer><integer>2</integer></array>
+            <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
+        </dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>id</key><string>WallpaperPressGroup</string><key>label</key><string>Wallpaper Press</string><key>footerText</key><string>Press firmly (3D Touch) on empty wallpaper to toggle gravity without triggering Home Screen edit mode. Haptic Touch uses a long press on empty wallpaper.</string></dict>
+        <dict>
+            <key>cell</key><string>PSSegmentCell</string><key>id</key><string>WallpaperPressTrigger3D</string><key>label</key><string>Wallpaper Press</string>
+            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>WallpaperPressTrigger</string><key>default</key><integer>0</integer>
+            <key>validTitles</key><array><string>Off</string><string>3D Touch</string><string>Haptic Touch</string></array>
+            <key>validValues</key><array><integer>0</integer><integer>1</integer><integer>2</integer></array>
+            <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
+        </dict>
+        <dict>
+            <key>cell</key><string>PSSegmentCell</string><key>id</key><string>Wallpaper3DTouchSensitivity</string><key>label</key><string>3D Touch Sensitivity</string>
+            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>Wallpaper3DTouchSensitivity</string><key>default</key><integer>1</integer>
+            <key>validTitles</key><array><string>Light</string><string>Medium</string><string>Firm</string></array>
+            <key>validValues</key><array><integer>0</integer><integer>1</integer><integer>2</integer></array>
+            <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
+        </dict>
+        <dict>
+            <key>cell</key><string>PSSegmentCell</string><key>id</key><string>WallpaperPressTriggerHapticOnly</string><key>label</key><string>Wallpaper Press</string>
+            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>WallpaperPressTrigger</string><key>default</key><integer>0</integer>
+            <key>validTitles</key><array><string>Off</string><string>Haptic Touch</string></array>
+            <key>validValues</key><array><integer>0</integer><integer>2</integer></array>
+            <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
+        </dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Status Bar</string><key>footerText</key><string>Classic Graviboard trigger: double-tap or hold the top status bar area on the Home Screen to toggle.</string></dict>
+        <dict>
+            <key>cell</key><string>PSSegmentCell</string><key>label</key><string>Status Bar Trigger</string>
+            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>StatusBarTrigger</string><key>default</key><integer>0</integer>
+            <key>validTitles</key><array><string>Off</string><string>Double Tap</string><string>Long Press</string></array>
+            <key>validValues</key><array><integer>0</integer><integer>1</integer><integer>2</integer></array>
+            <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
+        </dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Automatic</string><key>footerText</key><string>Auto-Reset snaps icons back automatically after inactivity. Always Active drops icons whenever the Home Screen appears.</string></dict>
+        <dict>
+            <key>cell</key><string>PSSegmentCell</string><key>label</key><string>Auto-Reset</string>
+            <key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>AutoResetSeconds</string><key>default</key><integer>0</integer>
+            <key>validTitles</key><array><string>Off</string><string>15s</string><string>30s</string><string>60s</string></array>
+            <key>validValues</key><array><integer>0</integer><integer>15</integer><integer>30</integer><integer>60</integer></array>
+            <key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string>
+        </dict>
+        <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>Always Active</string><key>defaults</key><string>dev.benjweaver.graviboard.preferences</string><key>key</key><string>AlwaysActive</string><key>default</key><false/><key>PostNotification</key><string>dev.benjweaver.graviboard.preferences/changed</string></dict>
+    </array>
+</dict>
+</plist>

@@ -1,0 +1,42 @@
+{
+  "summary": "Turns your modern Home Screen into a real-time 2D physics playground — shake or tap to release icons and widgets, grab and fling them, and shake again to snap everything cleanly back.",
+  "description": "Graviboard brings classic icon-gravity physics to modern rootless jailbreaks without modifying your saved Home Screen layout.\n\n- **Real-time 2D rigid-body physics** in a pure C11 oriented-box engine with sweep-and-prune broadphase, per-body sleeping, and dirty-pose skip rendered onto a GPU-snapshot `CALayer` stage — keeping iOS 18 free-form gaps, multi-size widgets, and dock icons intact all the way to the bottom corners.\n- **Authentic iOS shake & rich triggers:** `UIMotionEvent`-matched 50 Hz high-pass shake detection (Light, Medium, Firm) with Home Screen Shake-to-Undo suppression, Wallpaper Press (3D Touch on supported hardware with Light/Medium/Firm sensitivity, plus Haptic Touch), status-bar double-tap or long-press across all status bar styles (Classic, Notched, Dynamic Island, iPad), wallpaper multi-tap, Always Active mode, and optional auto-reset timer.\n- **Gravity modes & planet presets:** Tilt (Device Motion), Down, Up, and Zero Gravity modes alongside Moon, Earth, and Jupiter presets, air resistance damping, and activation explosion force.\n- **Multi-touch interaction:** Grab & Fling, Attract, Repel, Tap Blast, and View Only (Off) touch modes with tunable finger force (scaled by 3D Touch pressure on supported hardware) and active-state hold-to-edit override so dragging or holding icons never triggers edit mode.\n- **HUD, visuals & clean resets:** optional live Status HUD, Hide Icon Labels toggle, and smooth spring-back resets on lock, page swipe, folder open, app launch, or edit mode.\n- **Live Settings & Test Gravity sandbox:** tune every trigger, physics parameter, and preset inside Settings and preview them interactively without respringing.",
+  "compatibility": "iOS 15 and later, rootless (ready for iOS 26 and 27+)",
+  "devices": "arm64 and arm64e iPhones and iPads on rootless jailbreaks (Dopamine, palera1n, and compatible rootless injectors)",
+  "tested": "Built and verified on iPhone XS Max (iPhone11,6, iOS 18.7 / 22H20, Dopamine rootless, arm64e).",
+  "limitations": [
+    "**Rootless only.** Targets modern rootless jailbreaks (`/var/jb`) on iOS 15 and later.",
+    "**Forward-compatible hooks.** All SpringBoard hooks are runtime-checked and fail open to stock behavior if a future iOS 26 or 27+ release renames private classes or selectors.",
+    "**Single active page at a time.** Swiping Home Screen pages cleanly resets physics before scrolling."
+  ],
+  "knownIssues": [],
+  "project": "https://benjweaver.dev/projects/graviboard",
+  "source": "https://github.com/benjweaver/graviboard-rootless",
+  "issues": "https://github.com/benjweaver/graviboard-rootless/issues",
+  "icon": "icons/dev.benjweaver.graviboard.png",
+  "header": "art/dev.benjweaver.graviboard/header.png",
+  "banner": "art/dev.benjweaver.graviboard/banner.png",
+  "tint": "#ff8a3d",
+  "screenshots": [
+    {
+      "file": "screenshots/graviboard-homescreen.png",
+      "alt": "Graviboard active on an iPhone XS Max on iOS 18.7: dark-mode Home Screen and dock icons colliding dynamically over the wallpaper without labels."
+    },
+    {
+      "file": "screenshots/graviboard-settings.png",
+      "alt": "Graviboard root settings page: Enable Graviboard on, links to Triggers, Physics, Test Gravity, and Advanced, and toggles for Include Widgets, Include Dock Icons, Hide Icon Labels, and Allow App Launch."
+    },
+    {
+      "file": "screenshots/graviboard-triggers.png",
+      "alt": "The Triggers page: Shake to Toggle with Light/Medium/Firm sensitivity, Wallpaper Tap, Wallpaper Press with 3D Touch and sensitivity controls, Status Bar trigger, Auto-Reset, and Always Active."
+    },
+    {
+      "file": "screenshots/graviboard-physics.png",
+      "alt": "The Physics page: Gravity Mode (Motion, Tilt, Down, Up, Zero-G), Gravity Strength with Moon, Earth, and Jupiter presets, Bounciness, Friction, Air Resistance, and Initial Explosion Force."
+    },
+    {
+      "file": "screenshots/graviboard-test-gravity.png",
+      "alt": "The interactive Test Gravity sandbox actively simulating a dropped widget tile and colored app icon tiles inside a rounded preview arena with Reset and Reset Grid buttons."
+    }
+  ]
+}

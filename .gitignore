@@ -1,0 +1,6 @@
+build/
+packages/
+.theos/
+*.deb
+.DS_Store
+Depiction/dist/

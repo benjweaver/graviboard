@@ -1,0 +1,13 @@
+Package: dev.benjweaver.graviboard
+Name: Graviboard
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: Physics-driven gravity playground for the modern iOS Home Screen.
+ Shake your device or tap the wallpaper to release icons and widgets into real-time 2D rigid-body physics, grab and fling them with your finger, and shake again to snap everything cleanly back to its resting grid.
+ Built natively for rootless jailbreaks (arm64 and arm64e) on iOS 15 through 18.7 and ready for iOS 26 and 27+.
+Maintainer: Ben Weaver
+Author: Ben Weaver
+Section: Tweaks
+Homepage: https://github.com/benjweaver/graviboard-rootless
+License: GPL-3.0-or-later
+Depends: firmware (>= 15.0), mobilesubstrate, preferenceloader
