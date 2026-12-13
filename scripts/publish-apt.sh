@@ -38,7 +38,7 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
 
-gh release download "$tag" --repo benjweaver/graviboard-rootless \
+gh release download "$tag" --repo benjweaver/graviboard \
     --pattern '*_iphoneos-arm64.deb' --dir "$work/release"
 set -- "$work"/release/*.deb
 if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
@@ -98,7 +98,7 @@ if [ "$dry_run" -eq 1 ]; then
 fi
 git commit --quiet -m "Add Graviboard $version
 
-The package attached to graviboard-rootless's $tag release, SHA-256
+The package attached to graviboard's $tag release, SHA-256
 $(shasum -a 256 "$target" | cut -c1-64)."
 git push --quiet
 echo "Published $name to $repository"

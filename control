@@ -8,6 +8,6 @@ Description: Physics-driven gravity playground for the modern iOS Home Screen.
 Maintainer: Ben Weaver
 Author: Ben Weaver
 Section: Tweaks
-Homepage: https://github.com/benjweaver/graviboard-rootless
+Homepage: https://github.com/benjweaver/graviboard
 License: GPL-3.0-or-later
 Depends: firmware (>= 15.0), mobilesubstrate, preferenceloader

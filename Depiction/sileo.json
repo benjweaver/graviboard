@@ -121,13 +121,13 @@
         {
           "class": "DepictionTableButtonView",
           "title": "Source on GitHub",
-          "action": "https://github.com/benjweaver/graviboard-rootless",
+          "action": "https://github.com/benjweaver/graviboard",
           "openExternal": true
         },
         {
           "class": "DepictionTableButtonView",
           "title": "Report an issue",
-          "action": "https://github.com/benjweaver/graviboard-rootless/issues",
+          "action": "https://github.com/benjweaver/graviboard/issues",
           "openExternal": true
         },
         {
