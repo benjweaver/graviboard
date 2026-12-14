@@ -183,7 +183,9 @@ static double GBSandboxDoublePref(CFStringRef key, double fallback) {
     _sandboxView.backgroundColor = [UIColor colorWithRed:0.11 green:0.12 blue:0.14 alpha:1.0];
     _sandboxView.layer.cornerRadius = 24.0;
     _sandboxView.layer.cornerCurve = kCACornerCurveContinuous;
-    _sandboxView.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    CGFloat displayScale = self.traitCollection.displayScale;
+    if (displayScale <= 0.0) displayScale = 2.0;
+    _sandboxView.layer.borderWidth = 1.0 / displayScale;
     _sandboxView.layer.borderColor = UIColor.separatorColor.CGColor;
     _sandboxView.clipsToBounds = YES;
 

@@ -11,6 +11,7 @@
 @property (readonly, nonatomic) struct CGSize iconImageVisibleSize;
 @property (readonly, nonatomic) UIImage *iconImageSnapshot;
 @property (readonly, nonatomic) UIView *labelView;
+@property (readonly, nonatomic) UIViewController *customIconImageViewController;
 @property (readonly, nonatomic) UITapGestureRecognizer *tapGestureRecognizer;
 - (UIView *)_iconImageView;
 - (BOOL)isFolderIcon;
@@ -83,8 +84,17 @@
 @end
 
 @interface SBHomeScreenController : NSObject
+@property (readonly, nonatomic) SBHIconManager *iconManager;
+- (SBRootFolderController *)_rootFolderController;
 - (void)_handleEditingGesture:(UIGestureRecognizer *)gesture;
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch;
+- (void)iconManagerEditingDidChange:(id)manager;
+- (void)iconManager:(id)manager didOpenFolder:(id)folder;
+- (void)iconManager:(id)manager
+         launchIcon:(id)icon
+           location:(id)location
+           animated:(BOOL)animated
+  completionHandler:(id)handler;
 @end
 
 @interface SBHomeScreenWindow : UIWindow
@@ -92,11 +102,13 @@
 
 @interface SBCoverSheetPresentationManager : NSObject
 + (instancetype)sharedInstanceIfExists;
++ (instancetype)sharedInstanceForMainDisplayIfExists;
 - (BOOL)isPresented;
 @end
 
 @interface SBLockScreenManager : NSObject
 + (instancetype)sharedInstanceIfExists;
++ (instancetype)sharedInstanceForMainDisplayIfExists;
 @property (readonly) BOOL isUILocked;
 @end
 
@@ -133,6 +145,8 @@
 
 @interface SBWindowScene : UIWindowScene
 @property (readonly, nonatomic) SBSwitcherController *switcherController;
+@property (readonly, nonatomic) SBHomeScreenController *homeScreenController;
+@property (readonly, nonatomic) SBIconController *iconController;
 @end
 
 @interface UIWindow (GBSpringBoardWindowPrivate)

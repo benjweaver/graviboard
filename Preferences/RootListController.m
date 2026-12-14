@@ -10,9 +10,9 @@
 static BOOL GBPreferencesSupports3DTouch(UIViewController *controller) {
     UIForceTouchCapability cap = controller
         ? controller.traitCollection.forceTouchCapability
-        : UIScreen.mainScreen.traitCollection.forceTouchCapability;
-    if (cap == UIForceTouchCapabilityUnknown && controller != nil) {
-        cap = UIScreen.mainScreen.traitCollection.forceTouchCapability;
+        : UIForceTouchCapabilityUnknown;
+    if (cap == UIForceTouchCapabilityUnknown && controller.viewIfLoaded.window.windowScene.screen) {
+        cap = controller.viewIfLoaded.window.windowScene.screen.traitCollection.forceTouchCapability;
     }
     if (cap == UIForceTouchCapabilityAvailable) return YES;
     if (cap == UIForceTouchCapabilityUnavailable) return NO;

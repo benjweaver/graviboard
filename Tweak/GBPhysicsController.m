@@ -14,12 +14,27 @@
 #include "../Core/Preferences.h"
 #include "../Core/ShakeDetector.h"
 
+static UIScreen *GBScreenForView(UIView *view) {
+    if (view.window.windowScene.screen) return view.window.windowScene.screen;
+    if (view.window.screen) return view.window.screen;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            UIScreen *screen = ((UIWindowScene *)scene).screen;
+            if (screen) return screen;
+        }
+    }
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    return UIScreen.mainScreen;
+#pragma clang diagnostic pop
+}
+
 static BOOL GBDeviceSupports3DTouchForView(UIView *view) {
     UIForceTouchCapability cap = view
         ? view.traitCollection.forceTouchCapability
-        : UIScreen.mainScreen.traitCollection.forceTouchCapability;
+        : GBScreenForView(nil).traitCollection.forceTouchCapability;
     if (cap == UIForceTouchCapabilityUnknown && view != nil) {
-        cap = UIScreen.mainScreen.traitCollection.forceTouchCapability;
+        cap = GBScreenForView(view).traitCollection.forceTouchCapability;
     }
     if (cap == UIForceTouchCapabilityAvailable) return YES;
     if (cap == UIForceTouchCapabilityUnavailable) return NO;
@@ -494,6 +509,41 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
     [self ensureStatusBarRecognizerForHostView:statusBarWindow];
 }
 
+static id GBSharedSpringBoardSingleton(Class cls) {
+    if (!cls) return nil;
+    if ([cls respondsToSelector:@selector(sharedInstanceIfExists)]) {
+        id instance = [cls sharedInstanceIfExists];
+        if (instance) return instance;
+    }
+    if ([cls respondsToSelector:@selector(sharedInstanceForMainDisplayIfExists)]) {
+        return [cls sharedInstanceForMainDisplayIfExists];
+    }
+    return nil;
+}
+
+static CGFloat GBStatusBarHeightFromManager(id mgr) {
+    if (!mgr) return 0.0;
+    CGFloat sbHeight = 0.0;
+    if ([mgr respondsToSelector:@selector(statusBarHeight)]) {
+        sbHeight = MAX(sbHeight, ((SBWindowSceneStatusBarManager *)mgr).statusBarHeight);
+    }
+    if ([mgr respondsToSelector:@selector(statusBarFrame)]) {
+        sbHeight = MAX(sbHeight, CGRectGetHeight(((SBWindowSceneStatusBarManager *)mgr).statusBarFrame));
+    }
+    if ([mgr respondsToSelector:@selector(statusBar)]) {
+        UIView *sb = ((SBWindowSceneStatusBarManager *)mgr).statusBar;
+        if (sb) sbHeight = MAX(sbHeight, CGRectGetHeight(sb.frame));
+    }
+    if ([mgr respondsToSelector:@selector(statusBarWindow)]) {
+        UIWindow *sbWin = ((SBWindowSceneStatusBarManager *)mgr).statusBarWindow;
+        if (sbWin && [sbWin respondsToSelector:@selector(statusBar)]) {
+            UIView *sb = ((SBStatusBarWindow *)sbWin).statusBar;
+            if (sb) sbHeight = MAX(sbHeight, CGRectGetHeight(sb.frame));
+        }
+    }
+    return sbHeight;
+}
+
 - (void)discoverAndAttachStatusBarWindows {
     Class mgrClass = NSClassFromString(@"SBWindowSceneStatusBarManager");
     if (mgrClass && [mgrClass respondsToSelector:@selector(windowSceneStatusBarManagerForEmbeddedDisplay)]) {
@@ -508,6 +558,11 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if (![scene isKindOfClass:[UIWindowScene class]]) continue;
         UIWindowScene *windowScene = (UIWindowScene *)scene;
+        id sceneMgr = windowScene.statusBarManager;
+        if (sceneMgr && [sceneMgr respondsToSelector:@selector(statusBarWindow)]) {
+            UIWindow *sbWin = ((SBWindowSceneStatusBarManager *)sceneMgr).statusBarWindow;
+            if (sbWin) [self registerStatusBarWindow:sbWin];
+        }
         for (UIWindow *win in windowScene.windows) {
             if ((sbStatusClass && [win isKindOfClass:sbStatusClass]) ||
                 (uiStatusClass && [win isKindOfClass:uiStatusClass]) ||
@@ -522,30 +577,23 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
     CGFloat sbHeight = 0.0;
     Class mgrClass = NSClassFromString(@"SBWindowSceneStatusBarManager");
     if (mgrClass && [mgrClass respondsToSelector:@selector(windowSceneStatusBarManagerForEmbeddedDisplay)]) {
-        SBWindowSceneStatusBarManager *mgr = [mgrClass windowSceneStatusBarManagerForEmbeddedDisplay];
-        if (mgr) {
-            if ([mgr respondsToSelector:@selector(statusBarHeight)]) {
-                sbHeight = MAX(sbHeight, mgr.statusBarHeight);
-            }
-            if ([mgr respondsToSelector:@selector(statusBarFrame)]) {
-                sbHeight = MAX(sbHeight, CGRectGetHeight(mgr.statusBarFrame));
-            }
-            if ([mgr respondsToSelector:@selector(statusBar)] && mgr.statusBar) {
-                sbHeight = MAX(sbHeight, CGRectGetHeight(mgr.statusBar.frame));
-            }
-            if ([mgr respondsToSelector:@selector(statusBarWindow)] &&
-                [mgr.statusBarWindow respondsToSelector:@selector(statusBar)]) {
-                UIView *sb = ((SBStatusBarWindow *)mgr.statusBarWindow).statusBar;
-                if (sb) sbHeight = MAX(sbHeight, CGRectGetHeight(sb.frame));
-            }
-        }
+        sbHeight = MAX(sbHeight, GBStatusBarHeightFromManager(
+            [mgrClass windowSceneStatusBarManagerForEmbeddedDisplay]));
     }
 
     UIWindow *win = [hostView isKindOfClass:[UIWindow class]]
         ? (UIWindow *)hostView
         : hostView.window;
     if (win.windowScene && win.windowScene.statusBarManager) {
-        sbHeight = MAX(sbHeight, CGRectGetHeight(win.windowScene.statusBarManager.statusBarFrame));
+        sbHeight = MAX(sbHeight, GBStatusBarHeightFromManager(win.windowScene.statusBarManager));
+    } else if (sbHeight <= 0.0) {
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+            UIWindowScene *windowScene = (UIWindowScene *)scene;
+            if (windowScene.statusBarManager) {
+                sbHeight = MAX(sbHeight, GBStatusBarHeightFromManager(windowScene.statusBarManager));
+            }
+        }
     }
     return sbHeight;
 }
@@ -638,19 +686,14 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
 }
 
 - (BOOL)isDeviceLockedOrCoverSheetVisible {
-    Class lockClass = NSClassFromString(@"SBLockScreenManager");
-    if (lockClass && [lockClass respondsToSelector:@selector(sharedInstanceIfExists)]) {
-        SBLockScreenManager *lockMgr = [lockClass sharedInstanceIfExists];
-        if (lockMgr && [lockMgr respondsToSelector:@selector(isUILocked)] && lockMgr.isUILocked) {
-            return YES;
-        }
+    SBLockScreenManager *lockMgr = GBSharedSpringBoardSingleton(NSClassFromString(@"SBLockScreenManager"));
+    if (lockMgr && [lockMgr respondsToSelector:@selector(isUILocked)] && lockMgr.isUILocked) {
+        return YES;
     }
-    Class coverClass = NSClassFromString(@"SBCoverSheetPresentationManager");
-    if (coverClass && [coverClass respondsToSelector:@selector(sharedInstanceIfExists)]) {
-        SBCoverSheetPresentationManager *coverMgr = [coverClass sharedInstanceIfExists];
-        if (coverMgr && [coverMgr respondsToSelector:@selector(isPresented)] && [coverMgr isPresented]) {
-            return YES;
-        }
+    SBCoverSheetPresentationManager *coverMgr =
+        GBSharedSpringBoardSingleton(NSClassFromString(@"SBCoverSheetPresentationManager"));
+    if (coverMgr && [coverMgr respondsToSelector:@selector(isPresented)] && [coverMgr isPresented]) {
+        return YES;
     }
     return NO;
 }
@@ -1017,8 +1060,17 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
 }
 
 - (UIInterfaceOrientation)currentInterfaceOrientationForView:(UIView *)view {
-    if (view.window.windowScene) {
-        return view.window.windowScene.interfaceOrientation;
+    UIWindowScene *windowScene = view.window.windowScene;
+    if (windowScene) {
+#if defined(__IPHONE_26_0) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_26_0
+        if (@available(iOS 26.0, *)) {
+            return windowScene.effectiveGeometry.interfaceOrientation;
+        }
+#endif
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        return windowScene.interfaceOrientation;
+#pragma clang diagnostic pop
     }
     return UIInterfaceOrientationPortrait;
 }
@@ -1079,7 +1131,10 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
     pill.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.82];
     pill.layer.cornerRadius = h * 0.5;
     pill.layer.cornerCurve = kCACornerCurveContinuous;
-    pill.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
+    CGFloat displayScale = parent.traitCollection.displayScale;
+    if (displayScale <= 0.0) displayScale = GBScreenForView(parent).scale;
+    if (displayScale <= 0.0) displayScale = 2.0;
+    pill.layer.borderWidth = 1.0 / displayScale;
     pill.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
     pill.alpha = 0.0;
 
@@ -1123,22 +1178,80 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
 
 #pragma mark - Active Icon / Container Discovery
 
+- (SBWindowScene *)activeSpringBoardWindowScene {
+    for (SBRootFolderView *view in _trackedRootFolderViews) {
+        if (view.window && [view.window respondsToSelector:@selector(_sbWindowScene)]) {
+            SBWindowScene *sbScene = [view.window _sbWindowScene];
+            if (sbScene) return sbScene;
+        }
+    }
+    Class sbSceneClass = NSClassFromString(@"SBWindowScene");
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (sbSceneClass && [scene isKindOfClass:sbSceneClass]) {
+            return (SBWindowScene *)scene;
+        }
+        if ([scene respondsToSelector:@selector(homeScreenController)] ||
+            [scene respondsToSelector:@selector(iconController)]) {
+            return (SBWindowScene *)scene;
+        }
+    }
+    return nil;
+}
+
+- (SBHIconManager *)activeIconManager {
+    SBIconController *iconController = GBSharedSpringBoardSingleton(NSClassFromString(@"SBIconController"));
+    if (iconController && [iconController respondsToSelector:@selector(iconManager)]) {
+        SBHIconManager *mgr = iconController.iconManager;
+        if (mgr) return mgr;
+    }
+
+    SBWindowScene *sbScene = [self activeSpringBoardWindowScene];
+    if (sbScene) {
+        if ([sbScene respondsToSelector:@selector(homeScreenController)]) {
+            SBHomeScreenController *hsCtrl = sbScene.homeScreenController;
+            if (hsCtrl && [hsCtrl respondsToSelector:@selector(iconManager)] && hsCtrl.iconManager) {
+                return hsCtrl.iconManager;
+            }
+        }
+        if ([sbScene respondsToSelector:@selector(iconController)]) {
+            SBIconController *sceneIconCtrl = sbScene.iconController;
+            if (sceneIconCtrl && [sceneIconCtrl respondsToSelector:@selector(iconManager)] &&
+                sceneIconCtrl.iconManager) {
+                return sceneIconCtrl.iconManager;
+            }
+        }
+    }
+    return nil;
+}
+
+- (SBRootFolderController *)activeRootFolderController {
+    SBHIconManager *iconManager = [self activeIconManager];
+    if (iconManager && [iconManager respondsToSelector:@selector(rootFolderController)]) {
+        SBRootFolderController *rfc = iconManager.rootFolderController;
+        if (rfc) return rfc;
+    }
+
+    SBIconController *iconController = GBSharedSpringBoardSingleton(NSClassFromString(@"SBIconController"));
+    if (iconController && [iconController respondsToSelector:@selector(rootFolderController)]) {
+        SBRootFolderController *rfc = iconController.rootFolderController;
+        if (rfc) return rfc;
+    }
+
+    SBWindowScene *sbScene = [self activeSpringBoardWindowScene];
+    if (sbScene && [sbScene respondsToSelector:@selector(homeScreenController)]) {
+        SBHomeScreenController *hsCtrl = sbScene.homeScreenController;
+        if (hsCtrl && [hsCtrl respondsToSelector:@selector(_rootFolderController)]) {
+            return [hsCtrl _rootFolderController];
+        }
+    }
+    return nil;
+}
+
 - (SBRootFolderView *)activeRootFolderView {
-    Class iconControllerClass = NSClassFromString(@"SBIconController");
-    if (iconControllerClass && [iconControllerClass respondsToSelector:@selector(sharedInstanceIfExists)]) {
-        SBIconController *iconController = [iconControllerClass sharedInstanceIfExists];
-        SBHIconManager *iconManager = [iconController respondsToSelector:@selector(iconManager)]
-            ? iconController.iconManager : nil;
-        SBRootFolderController *rootController = nil;
-        if (iconManager && [iconManager respondsToSelector:@selector(rootFolderController)]) {
-            rootController = iconManager.rootFolderController;
-        } else if ([iconController respondsToSelector:@selector(rootFolderController)]) {
-            rootController = iconController.rootFolderController;
-        }
-        if (rootController && [rootController respondsToSelector:@selector(rootFolderView)]) {
-            SBRootFolderView *view = rootController.rootFolderView;
-            if (view && view.window) return view;
-        }
+    SBRootFolderController *rootController = [self activeRootFolderController];
+    if (rootController && [rootController respondsToSelector:@selector(rootFolderView)]) {
+        SBRootFolderView *view = rootController.rootFolderView;
+        if (view && view.window) return view;
     }
 
     for (SBRootFolderView *view in _trackedRootFolderViews) {
@@ -1155,7 +1268,7 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
         if (listView && listView.window) return listView;
     }
 
-    CGSize screenSize = UIScreen.mainScreen.bounds.size;
+    CGSize screenSize = GBScreenForView(rootView).bounds.size;
     CGPoint screenCenter = CGPointMake(screenSize.width * 0.5, screenSize.height * 0.5);
     SBIconListView *best = nil;
     CGFloat bestDist = CGFLOAT_MAX;
@@ -1186,15 +1299,10 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
         SBIconListView *dock = rootView.dockView.dockListView;
         if (dock && dock.window) return dock;
     }
-    Class iconControllerClass = NSClassFromString(@"SBIconController");
-    if (iconControllerClass && [iconControllerClass respondsToSelector:@selector(sharedInstanceIfExists)]) {
-        SBIconController *iconController = [iconControllerClass sharedInstanceIfExists];
-        SBHIconManager *iconManager = [iconController respondsToSelector:@selector(iconManager)]
-            ? iconController.iconManager : nil;
-        if (iconManager && [iconManager respondsToSelector:@selector(dockListView)]) {
-            SBIconListView *dock = iconManager.dockListView;
-            if (dock && dock.window) return dock;
-        }
+    SBHIconManager *iconManager = [self activeIconManager];
+    if (iconManager && [iconManager respondsToSelector:@selector(dockListView)]) {
+        SBIconListView *dock = iconManager.dockListView;
+        if (dock && dock.window) return dock;
     }
     Class dockClass = NSClassFromString(@"SBDockIconListView");
     if (dockClass) {
@@ -1221,37 +1329,31 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
             [rootView isOnLeadingCustomPage]) return NO;
     }
 
-    Class iconControllerClass = NSClassFromString(@"SBIconController");
-    if (iconControllerClass && [iconControllerClass respondsToSelector:@selector(sharedInstanceIfExists)]) {
-        SBIconController *iconController = [iconControllerClass sharedInstanceIfExists];
-        SBHIconManager *iconManager = [iconController respondsToSelector:@selector(iconManager)]
-            ? iconController.iconManager : nil;
-        if (iconManager) {
-            if ([iconManager respondsToSelector:@selector(isEditing)] && iconManager.isEditing) return NO;
-            if ([iconManager respondsToSelector:@selector(hasOpenFolder)] && iconManager.hasOpenFolder) return NO;
-            if ([iconManager respondsToSelector:@selector(isOverlayTodayViewVisible)] &&
-                iconManager.isOverlayTodayViewVisible) return NO;
-            if ([iconManager respondsToSelector:@selector(isTodayViewEffectivelyVisible)] &&
-                [iconManager isTodayViewEffectivelyVisible]) return NO;
-            if ([iconManager respondsToSelector:@selector(isMainDisplayLibraryViewVisible)] &&
-                iconManager.isMainDisplayLibraryViewVisible) return NO;
-            if ([iconManager respondsToSelector:@selector(isShowingOrTransitioningToTrailingCustomView)] &&
-                [iconManager isShowingOrTransitioningToTrailingCustomView]) return NO;
-            SBRootFolderController *rfc = [iconManager respondsToSelector:@selector(rootFolderController)]
-                ? iconManager.rootFolderController : nil;
-            if (rfc) {
-                if ([rfc respondsToSelector:@selector(isOnLeadingCustomPage)] &&
-                    [rfc isOnLeadingCustomPage]) return NO;
-                if ([rfc respondsToSelector:@selector(isLeadingCustomViewVisibleOrTransitionDestination)] &&
-                    [rfc isLeadingCustomViewVisibleOrTransitionDestination]) return NO;
-                if ([rfc respondsToSelector:@selector(isTrailingCustomViewVisibleOrTransitionDestination)] &&
-                    [rfc isTrailingCustomViewVisibleOrTransitionDestination]) return NO;
-                if ([rfc respondsToSelector:@selector(isPageManagementUIVisible)] &&
-                    rfc.isPageManagementUIVisible) return NO;
-                if ([rfc respondsToSelector:@selector(isAnySearchVisibleOrTransitioning)] &&
-                    rfc.isAnySearchVisibleOrTransitioning) return NO;
-            }
-        }
+    SBHIconManager *iconManager = [self activeIconManager];
+    if (iconManager) {
+        if ([iconManager respondsToSelector:@selector(isEditing)] && iconManager.isEditing) return NO;
+        if ([iconManager respondsToSelector:@selector(hasOpenFolder)] && iconManager.hasOpenFolder) return NO;
+        if ([iconManager respondsToSelector:@selector(isOverlayTodayViewVisible)] &&
+            iconManager.isOverlayTodayViewVisible) return NO;
+        if ([iconManager respondsToSelector:@selector(isTodayViewEffectivelyVisible)] &&
+            [iconManager isTodayViewEffectivelyVisible]) return NO;
+        if ([iconManager respondsToSelector:@selector(isMainDisplayLibraryViewVisible)] &&
+            iconManager.isMainDisplayLibraryViewVisible) return NO;
+        if ([iconManager respondsToSelector:@selector(isShowingOrTransitioningToTrailingCustomView)] &&
+            [iconManager isShowingOrTransitioningToTrailingCustomView]) return NO;
+    }
+    SBRootFolderController *rfc = [self activeRootFolderController];
+    if (rfc) {
+        if ([rfc respondsToSelector:@selector(isOnLeadingCustomPage)] &&
+            [rfc isOnLeadingCustomPage]) return NO;
+        if ([rfc respondsToSelector:@selector(isLeadingCustomViewVisibleOrTransitionDestination)] &&
+            [rfc isLeadingCustomViewVisibleOrTransitionDestination]) return NO;
+        if ([rfc respondsToSelector:@selector(isTrailingCustomViewVisibleOrTransitionDestination)] &&
+            [rfc isTrailingCustomViewVisibleOrTransitionDestination]) return NO;
+        if ([rfc respondsToSelector:@selector(isPageManagementUIVisible)] &&
+            rfc.isPageManagementUIVisible) return NO;
+        if ([rfc respondsToSelector:@selector(isAnySearchVisibleOrTransitioning)] &&
+            rfc.isAnySearchVisibleOrTransitioning) return NO;
     }
 
     return YES;
@@ -1295,7 +1397,15 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
     BOOL isFolder = [iconView respondsToSelector:@selector(isFolderIcon)] && [iconView isFolderIcon];
     UIView *sourceView = iconView;
 
-    if (!isWidget && !isFolder && _config.hide_labels &&
+    if (isWidget && _config.hide_labels &&
+        [iconView respondsToSelector:@selector(customIconImageViewController)]) {
+        UIViewController *widgetVC = iconView.customIconImageViewController;
+        UIView *widgetView = widgetVC.viewIfLoaded;
+        if (widgetView && widgetView.window && !widgetView.hidden &&
+            widgetView.bounds.size.width > 60.0 && widgetView.bounds.size.height > 60.0) {
+            sourceView = widgetView;
+        }
+    } else if (!isWidget && !isFolder && _config.hide_labels &&
         [iconView respondsToSelector:@selector(_iconImageView)]) {
         UIView *imgView = [iconView _iconImageView];
         if (imgView && imgView.window && !imgView.hidden &&
@@ -1417,7 +1527,7 @@ static void GBDarwinLockChanged(CFNotificationCenterRef center,
     UIEdgeInsets safeInsets = hostWin ? hostWin.safeAreaInsets : containerView.safeAreaInsets;
 
     CGFloat displayCornerRadius = 0.0;
-    UIScreen *screen = hostWin.screen ?: UIScreen.mainScreen;
+    UIScreen *screen = GBScreenForView(containerView);
     if ([screen respondsToSelector:@selector(_displayCornerRadius)]) {
         displayCornerRadius = [screen _displayCornerRadius];
     }

@@ -1,6 +1,6 @@
 Package: dev.benjweaver.graviboard
 Name: Graviboard
-Version: 0.1.1
+Version: 0.1.2
 Architecture: iphoneos-arm64
 Description: Physics-driven gravity playground for the modern iOS Home Screen.
  Shake your device or tap the wallpaper to release icons and widgets into real-time 2D rigid-body physics, grab and fling them with your finger, and shake again to snap everything cleanly back to its resting grid.

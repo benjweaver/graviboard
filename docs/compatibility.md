@@ -6,5 +6,7 @@
 - **Primary target device:** iPhone XS Max (`iPhone11,6`, `arm64e`) on iOS 18.7 (`22H20`).
 - **Forward compatibility (iOS 26 / 27+):**
   - No `UIDynamicAnimator` or index-based icon origin setters (`originForIconAtIndex:`).
-  - All private SpringBoard hooks live in separate Logos `%group` blocks guarded by `NSClassFromString` and `class_getInstanceMethod`.
+  - All private SpringBoard hooks live in separate Logos `%group` blocks guarded by `NSClassFromString` and `class_getInstanceMethod`, including both `SBIconController` (iOS 15–18) and `SBHomeScreenController` (iOS 26/27+) icon-manager event hooks.
+  - Runtime SpringBoard lookups handle iOS 26/27+ renames cleanly: `sharedInstanceForMainDisplayIfExists` on `SBLockScreenManager` and `SBCoverSheetPresentationManager`, per-scene `SBWindowScene.homeScreenController` / `iconController` and `windowScene.statusBarManager` when legacy embedded-display singletons are absent, and `UIWindowScene.effectiveGeometry.interfaceOrientation` + context `UIScreen` / `traitCollection.displayScale`.
+  - Widget snapshots honor `Hide Labels` via `SBIconView.customIconImageViewController.viewIfLoaded` to avoid clipped widget labels on iOS 26/27.
   - Every private selector call checks `respondsToSelector:` and falls back gracefully if renamed or removed.

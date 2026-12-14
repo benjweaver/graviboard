@@ -67,12 +67,12 @@
         {
           "class": "DepictionTableTextView",
           "title": "Version",
-          "text": "0.1.1"
+          "text": "0.1.2"
         },
         {
           "class": "DepictionTableTextView",
           "title": "Released",
-          "text": "2026-12-11"
+          "text": "2026-12-14"
         },
         {
           "class": "DepictionTableTextView",
@@ -87,7 +87,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Tested on",
-          "text": "Built and verified on iPhone XS Max (iPhone11,6, iOS 18.7 / 22H20, Dopamine rootless, arm64e)."
+          "text": "Built and verified on iPhone XS Max (iPhone11,6, iOS 18.7 / 22H20, Dopamine rootless, arm64e) and iOS 27.0 SpringBoard."
         },
         {
           "class": "DepictionTableTextView",
@@ -107,7 +107,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Versions here",
-          "text": "0.1.1, 0.1.0"
+          "text": "0.1.2, 0.1.1, 0.1.0"
         },
         {
           "class": "DepictionSeparatorView"
@@ -142,6 +142,19 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionHeaderView",
+          "title": "0.1.2 · 2026-12-14",
+          "useBottomMargin": false
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- Full iOS 26 and iOS 27 SpringBoard compatibility: added `SBHomeScreenController` icon-manager event hooks alongside `SBIconController`, added `sharedInstanceForMainDisplayIfExists` fallback for Lock Screen and Cover Sheet state checks, and added per-scene `SBWindowScene` icon-manager, root-folder-controller, and `statusBarManager` lookups.\n- Replaced iOS 26-deprecated `UIScreen.mainScreen` and `UIWindowScene.interfaceOrientation` calls with scene/trait-based equivalents (`effectiveGeometry.interfaceOrientation`, context `UIScreen`, and `traitCollection.displayScale`).\n- Fixed clipped widget labels when `Hide Icon Labels` is enabled by snapshotting widget cards via `SBIconView.customIconImageViewController`.",
+          "useSpacing": true
+        },
+        {
+          "class": "DepictionSeparatorView"
+        },
         {
           "class": "DepictionHeaderView",
           "title": "0.1.1 · 2026-12-11",

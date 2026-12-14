@@ -124,6 +124,39 @@
 
 %end
 
+%group HomeScreenIconManagerEvents
+
+%hook SBHomeScreenController
+
+- (void)iconManagerEditingDidChange:(id)manager {
+    %orig;
+    if ([GBPhysicsController sharedController].isActive) {
+        [[GBPhysicsController sharedController] deactivateAnimated:YES];
+    }
+}
+
+- (void)iconManager:(id)manager didOpenFolder:(id)folder {
+    %orig;
+    if ([GBPhysicsController sharedController].isActive) {
+        [[GBPhysicsController sharedController] deactivateAnimated:NO];
+    }
+}
+
+- (void)iconManager:(id)manager
+         launchIcon:(id)icon
+           location:(id)location
+           animated:(BOOL)animated
+  completionHandler:(id)handler {
+    if ([GBPhysicsController sharedController].isActive) {
+        [[GBPhysicsController sharedController] deactivateAnimated:NO];
+    }
+    %orig;
+}
+
+%end
+
+%end
+
 #pragma mark - Lock Screen & Cover Sheet Events
 
 %group LockScreenEvents
@@ -417,6 +450,11 @@ static BOOL GBHasMethod(Class cls, SEL selector) {
     }
 
     Class homeScreenControllerClass = NSClassFromString(@"SBHomeScreenController");
+    if (GBHasMethod(homeScreenControllerClass, @selector(iconManagerEditingDidChange:)) &&
+        GBHasMethod(homeScreenControllerClass, @selector(iconManager:didOpenFolder:)) &&
+        GBHasMethod(homeScreenControllerClass, @selector(iconManager:launchIcon:location:animated:completionHandler:))) {
+        %init(HomeScreenIconManagerEvents);
+    }
     if (GBHasMethod(homeScreenControllerClass, @selector(_handleEditingGesture:)) &&
         GBHasMethod(homeScreenControllerClass, @selector(gestureRecognizer:shouldReceiveTouch:))) {
         %init(HomeScreenControllerEditGuard);
