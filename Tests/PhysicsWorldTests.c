@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "../Core/PhysicsWorld.h"
 
@@ -244,6 +245,125 @@ static void test_rounded_corner_containment(void) {
     assert(fabs((mb->y + mb->half_h) - 896.0) < 1.5);
 }
 
+static void test_mixed_full_and_mini_app_bodies(void) {
+    GBPhysicsWorld world;
+    gb_world_init(&world, (GBWorldBounds){0.0, 44.0, 414.0, 896.0});
+    gb_world_set_material(&world, 0.50, 0.30, true);
+    gb_world_set_gravity(&world, 0.0, 2800.0);
+
+    // 24 full-size icons (60x60) + 32 mini-apps (24x24)
+    for (int i = 0; i < 24; i++) {
+        double x = 55.0 + (i % 4) * 90.0;
+        double y = 120.0 + (i / 4) * 90.0;
+        size_t idx = gb_world_add_body(&world, (uintptr_t)(i + 1), x, y, 30.0, 30.0, false, false);
+        assert(idx != SIZE_MAX);
+        assert(fabs(world.bodies[idx].mass - 1.0) < 1e-9);
+    }
+    for (int i = 0; i < 32; i++) {
+        double x = 50.0 + (i % 8) * 44.0;
+        double y = 660.0 + (i / 8) * 44.0;
+        size_t idx = gb_world_add_body(&world, (uintptr_t)(100 + i), x, y, 12.0, 12.0, false, false);
+        assert(idx != SIZE_MAX);
+        assert(world.bodies[idx].mass < 0.25);
+    }
+
+    gb_world_apply_scatter_impulse(&world, 130.0);
+    for (int f = 0; f < 360; f++) {
+        gb_world_step(&world, 1.0 / 60.0);
+        assert_all_finite_and_contained(&world);
+    }
+
+    // Padded hit-test on a 24x24 mini-app vs direct hit on a 60x60 icon.
+    gb_world_init(&world, (GBWorldBounds){0.0, 0.0, 400.0, 800.0});
+    size_t big = gb_world_add_body(&world, 1, 100.0, 200.0, 30.0, 30.0, false, false);
+    size_t mini = gb_world_add_body(&world, 2, 200.0, 200.0, 12.0, 12.0, false, false);
+    // 18pt offset from mini center misses exact (12 + 5 = 17) but hits padded (20pt) pass.
+    assert(gb_world_hit_test(&world, 218.0, 200.0) == mini);
+    // Overlapping big icon direct hit wins pass 1 over a nearby mini-app padded hit.
+    size_t mini_near = gb_world_add_body(&world, 3, 125.0, 200.0, 12.0, 12.0, false, false);
+    (void)mini_near;
+    assert(gb_world_hit_test(&world, 105.0, 200.0) == big);
+
+    // Expanded capacity > 96 bodies.
+    gb_world_init(&world, (GBWorldBounds){0.0, 0.0, 430.0, 932.0});
+    for (int i = 0; i < 120; i++) {
+        double x = 30.0 + (i % 10) * 38.0;
+        double y = 60.0 + (i / 10) * 65.0;
+        assert(gb_world_add_body(&world, (uintptr_t)(1000 + i), x, y, 12.0, 12.0, false, false) != SIZE_MAX);
+    }
+    for (int f = 0; f < 30; f++) {
+        gb_world_step(&world, 1.0 / 60.0);
+        assert_all_finite_and_contained(&world);
+    }
+}
+
+static void test_220_body_drawer_stress(void) {
+    GBPhysicsWorld *world = calloc(1, sizeof(*world));
+    assert(world != NULL);
+    gb_world_init(world, (GBWorldBounds){0.0, 44.0, 414.0, 896.0});
+    gb_world_set_material(world, 0.50, 0.30, true);
+    gb_world_set_gravity(world, 0.0, 2800.0);
+
+    for (int i = 0; i < 24; i++) {
+        double x = 50.0 + (i % 4) * 95.0;
+        double y = 120.0 + (i / 4) * 85.0;
+        assert(gb_world_add_body(world, (uintptr_t)(i + 1), x, y, 29.0, 29.0, false, false) != SIZE_MAX);
+    }
+    for (int i = 0; i < 196; i++) {
+        double x = 22.0 + (i % 14) * 28.0;
+        double y = 500.0 + (i / 14) * 26.0;
+        assert(gb_world_add_body(world, (uintptr_t)(100 + i), x, y, 12.0, 12.0, false, false) != SIZE_MAX);
+    }
+    assert(world->body_count == 220);
+
+    gb_world_apply_scatter_impulse(world, 130.0);
+    for (int f = 0; f < 120; f++) {
+        gb_world_step(world, 1.0 / 60.0);
+        assert_all_finite_and_contained(world);
+    }
+    free(world);
+}
+
+static void test_moving_folder_with_spilling_mini_apps(void) {
+    GBPhysicsWorld *world = calloc(1, sizeof(*world));
+    assert(world != NULL);
+    gb_world_init(world, (GBWorldBounds){0.0, 44.0, 414.0, 896.0});
+    gb_world_set_material(world, 0.50, 0.30, true);
+    gb_world_set_gravity(world, 0.0, 2800.0);
+
+    size_t folder_idx = gb_world_add_body(world, 1, 200.0, 300.0, 30.0, 30.0, false, false);
+    assert(folder_idx == 0);
+
+    // 9 overlapping 15x15 mini-apps inside the moving folder + 6 around its perimeter.
+    for (int k = 0; k < 15; k++) {
+        double cx = 200.0;
+        double cy = 300.0;
+        if (k < 9) {
+            cx = 182.0 + (k % 3) * 18.0;
+            cy = 282.0 + (k / 3) * 18.0;
+        } else {
+            double theta = (double)(k - 9) * 2.3999632297;
+            cx = 200.0 + cos(theta) * 38.0;
+            cy = 300.0 + sin(theta) * 38.0;
+        }
+        size_t idx = gb_world_add_body(world, (uintptr_t)(10 + k), cx, cy, 7.5, 7.5, false, false);
+        assert(idx != SIZE_MAX);
+        double angle = (k == 4) ? 0.5 : atan2(cy - 300.0, cx - 200.0);
+        double speed = 90.0 + (double)(k % 4) * 20.0;
+        gb_world_nudge_body(world, idx, cos(angle) * speed, sin(angle) * speed - 70.0, 3.5);
+    }
+
+    gb_world_apply_scatter_impulse(world, 130.0);
+    for (int f = 0; f < 240; f++) {
+        gb_world_step(world, 1.0 / 60.0);
+        assert_all_finite_and_contained(world);
+    }
+
+    // Folder body itself moved under gravity and settled near the floor.
+    assert(world->bodies[folder_idx].y > 700.0);
+    free(world);
+}
+
 int main(void) {
     test_free_fall_and_wall_bounce();
     test_twelve_icon_stack_stability();
@@ -255,6 +375,9 @@ int main(void) {
     test_sleep_wake_and_render_dirty_skip();
     test_tap_blast_and_32_body_broadphase();
     test_rounded_corner_containment();
+    test_mixed_full_and_mini_app_bodies();
+    test_220_body_drawer_stress();
+    test_moving_folder_with_spilling_mini_apps();
     printf("PhysicsWorldTests passed\n");
     return 0;
 }

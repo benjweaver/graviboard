@@ -7,6 +7,8 @@ NS_ASSUME_NONNULL_BEGIN
 @class SBIconListView;
 @class SBRootFolderView;
 @class SBRootFolderController;
+@class SBHLibraryViewController;
+@class SBHLibraryPodFolderView;
 
 @interface GBPhysicsController : NSObject
 
@@ -22,11 +24,16 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)registerIconListView:(SBIconListView *)listView;
 - (void)registerRootFolderView:(SBRootFolderView *)rootFolderView;
+- (void)registerLibraryPodFolderView:(SBHLibraryPodFolderView *)podFolderView;
 - (void)registerStatusBarWindow:(UIWindow *)statusBarWindow;
 - (BOOL)shouldInterceptStatusBarHitTestInWindow:(UIWindow *)window atPoint:(CGPoint)point;
 - (BOOL)isOwnedGestureRecognizer:(UIGestureRecognizer *)recognizer;
 - (void)noteHomeScreenAppeared:(SBRootFolderController *)controller;
 - (void)noteHomeScreenDisappeared;
+- (void)noteLibraryViewLoaded:(SBHLibraryViewController *)controller;
+- (void)noteLibraryViewAppeared:(SBHLibraryViewController *)controller;
+- (void)noteLibraryViewDisappeared:(SBHLibraryViewController *)controller;
+- (void)noteRootFolderPageDidChange;
 - (void)noteScreenLockedOrBlanked;
 - (void)noteCoverSheetDismissed;
 

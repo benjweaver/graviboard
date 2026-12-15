@@ -2,6 +2,8 @@
 #define GRAVIBOARD_GRAVITY_CONFIG_H
 
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -73,6 +75,9 @@ typedef struct {
     bool allow_rotation;
     bool include_widgets;
     bool include_dock;
+    bool folder_mini_icons;
+    bool include_app_library;
+    bool app_library_all_apps;
     bool finger_gravity;
     double finger_force;     // [0.25, 2.50], default 1.0
     GBTouchMode touch_mode;
@@ -115,6 +120,32 @@ double gb_physics_top_border_y(double status_bar_height,
 
 // Returns true for iOS 15 and all later major releases (18, 26, 27+, ...).
 bool gb_os_version_supported(int major_version);
+
+typedef struct {
+    int x;
+    int y;
+    int width;
+    int height;
+    bool valid;
+} GBPixelRect;
+
+// Splits an RGBA8888 2x2 mini-app cluster image (such as an App Library pod's
+// "Additional Items" indicator) into up to 4 tight pixel bounding rectangles.
+// Returns the number of populated mini-icon rects written to out_rects (0..4).
+size_t gb_extract_mini_icon_rects_rgba(const uint8_t *rgba_pixels,
+                                       int width,
+                                       int height,
+                                       int bytes_per_row,
+                                       uint8_t alpha_threshold,
+                                       GBPixelRect out_rects[4]);
+
+// Computes an adaptive side length (in points) for extra App Library mini-app bodies
+// so all installed apps fit comfortably within the screen with room to tumble.
+double gb_library_extra_icon_size(double stage_width,
+                                  double stage_height,
+                                  double occupied_area,
+                                  size_t extra_count,
+                                  double base_mini_size);
 
 #ifdef __cplusplus
 }

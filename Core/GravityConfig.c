@@ -32,6 +32,9 @@ GBConfig gb_config_default(void) {
         .allow_rotation = true,
         .include_widgets = true,
         .include_dock = true,
+        .folder_mini_icons = false,
+        .include_app_library = true,
+        .app_library_all_apps = true,
         .finger_gravity = true,
         .finger_force = 1.0,
         .touch_mode = GBTouchModeGrab,
@@ -183,4 +186,125 @@ double gb_physics_top_border_y(double status_bar_height,
 
 bool gb_os_version_supported(int major_version) {
     return major_version >= 15;
+}
+
+size_t gb_extract_mini_icon_rects_rgba(const uint8_t *rgba_pixels,
+                                       int width,
+                                       int height,
+                                       int bytes_per_row,
+                                       uint8_t alpha_threshold,
+                                       GBPixelRect out_rects[4]) {
+    if (!out_rects) return 0;
+    for (int i = 0; i < 4; i++) {
+        out_rects[i] = (GBPixelRect){0, 0, 0, 0, false};
+    }
+    if (!rgba_pixels || width < 16 || height < 16 || bytes_per_row < width * 4) {
+        return 0;
+    }
+
+    int mid_x = width / 2;
+    int mid_y = height / 2;
+
+    // Verify transparent gutters separate the 2x2 quadrants so solid icons are not split.
+    int cross_samples = 0;
+    int cross_transparent = 0;
+    for (int y = 0; y < height; y++) {
+        const uint8_t *row = rgba_pixels + (size_t)y * (size_t)bytes_per_row;
+        for (int x = mid_x - 1; x <= mid_x; x++) {
+            cross_samples++;
+            if (row[x * 4 + 3] < alpha_threshold) {
+                cross_transparent++;
+            }
+        }
+    }
+    for (int y = mid_y - 1; y <= mid_y; y++) {
+        const uint8_t *row = rgba_pixels + (size_t)y * (size_t)bytes_per_row;
+        for (int x = 0; x < width; x++) {
+            cross_samples++;
+            if (row[x * 4 + 3] < alpha_threshold) {
+                cross_transparent++;
+            }
+        }
+    }
+    if (cross_samples == 0 || cross_transparent * 5 < cross_samples * 3) {
+        return 0;
+    }
+
+    const int qx0[4] = {0, mid_x, 0, mid_x};
+    const int qy0[4] = {0, 0, mid_y, mid_y};
+    const int qx1[4] = {mid_x, width, mid_x, width};
+    const int qy1[4] = {mid_y, mid_y, height, height};
+
+    size_t found = 0;
+    for (int q = 0; q < 4; q++) {
+        int x0 = qx0[q];
+        int y0 = qy0[q];
+        int x1 = qx1[q];
+        int y1 = qy1[q];
+        int qw = x1 - x0;
+        int qh = y1 - y0;
+        if (qw <= 0 || qh <= 0) continue;
+
+        int min_x = x1;
+        int min_y = y1;
+        int max_x = x0 - 1;
+        int max_y = y0 - 1;
+        int opaque_count = 0;
+
+        for (int y = y0; y < y1; y++) {
+            const uint8_t *row = rgba_pixels + (size_t)y * (size_t)bytes_per_row;
+            for (int x = x0; x < x1; x++) {
+                if (row[x * 4 + 3] >= alpha_threshold) {
+                    opaque_count++;
+                    if (x < min_x) min_x = x;
+                    if (x > max_x) max_x = x;
+                    if (y < min_y) min_y = y;
+                    if (y > max_y) max_y = y;
+                }
+            }
+        }
+
+        if (opaque_count < 16 || opaque_count * 20 < qw * qh) {
+            continue;
+        }
+
+        if (min_x > x0) min_x--;
+        if (min_y > y0) min_y--;
+        if (max_x + 1 < x1) max_x++;
+        if (max_y + 1 < y1) max_y++;
+
+        int bw = max_x - min_x + 1;
+        int bh = max_y - min_y + 1;
+        if (bw < 6 || bh < 6 || bw * 4 < qw || bh * 4 < qh) {
+            continue;
+        }
+
+        out_rects[found++] = (GBPixelRect){min_x, min_y, bw, bh, true};
+    }
+
+    return found;
+}
+
+double gb_library_extra_icon_size(double stage_width,
+                                  double stage_height,
+                                  double occupied_area,
+                                  size_t extra_count,
+                                  double base_mini_size) {
+    double base = (isfinite(base_mini_size) && base_mini_size > 0.0)
+        ? gb_clamp_double(base_mini_size, 18.0, 34.0, 26.0)
+        : 26.0;
+    if (extra_count == 0 ||
+        !isfinite(stage_width) || !isfinite(stage_height) ||
+        stage_width <= 0.0 || stage_height <= 0.0) {
+        return base;
+    }
+
+    double occ = (isfinite(occupied_area) && occupied_area > 0.0) ? occupied_area : 0.0;
+    double target_area = stage_width * stage_height * 0.56;
+    double available = target_area - occ;
+    if (available <= 0.0) {
+        return 16.0;
+    }
+    double size = sqrt(available / (double)extra_count);
+    return gb_clamp_double(size, 16.0, base, base);
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3 - 2026-12-15
+
+- **App Library (App Drawer) physics sandbox**: activate Graviboard inside the App Library pods view or an expanded category folder, splitting each pod's 2×2 mini-app cluster into individual floating mini-icons, spawning all remaining installed drawer apps across scrolled-off categories (keeping primary pod apps full-size and overflow apps mini-sized), and smoothly fading out App Library chrome and wallpaper blur so the live wallpaper becomes an open icon sandbox canvas until deactivation.
+- **Home Screen Folder Mini Icons**: opt-in toggle under *Home Screen Behavior* that spills a folder's mini-apps into the physics arena while the empty folder glass shell (and label when labels are shown) tumbles alongside them.
+- **New Settings controls**: added **Folder Mini Icons** under *Home Screen Behavior* and a dedicated **App Library** section with **Enable in App Library** and **Include All Drawer Apps** toggles (with Reset to Defaults support).
+- **Folder visuals & iOS 26/27+ polish**: added dynamic `UIGlassEffect` glass backing for folder snapshots on iOS 26/27+ (with thin-material fallback) so folders stay solid during gravity, and fixed SpringBoard folder labels not hiding when **Hide Icon Labels** is enabled.
+- **Physics capacity & mini-icon interaction**: expanded engine limits to 320 bodies and 2048 contacts with adaptive mini-icon sizing and a 40×40 pt hit-test pass for easy grabbing of mini-apps.
+
 ## 0.1.2 - 2026-12-14
 
 - Full iOS 26 and iOS 27 SpringBoard compatibility: added `SBHomeScreenController` icon-manager event hooks alongside `SBIconController`, added `sharedInstanceForMainDisplayIfExists` fallback for Lock Screen and Cover Sheet state checks, and added per-scene `SBWindowScene` icon-manager, root-folder-controller, and `statusBarManager` lookups.

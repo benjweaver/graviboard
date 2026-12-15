@@ -4,6 +4,7 @@
 - **Firmware dependency:** `firmware (>= 15.0)` with no upper cap, so package managers accept installation on iOS 15–18.7 as well as iOS 26 and 27+.
 - **Jailbreaks / injectors:** Compatible with rootless jailbreaks using ElleKit or Substitute/Substrate (`mobilesubstrate`, `preferenceloader`), including Dopamine and palera1n rootless.
 - **Primary target device:** iPhone XS Max (`iPhone11,6`, `arm64e`) on iOS 18.7 (`22H20`).
+- **Additional device report (2026-12-15):** Ben tested Graviboard on an iPhone 11 running iOS 27.2.1 and reported that it worked. Individual feature and trigger results were not recorded.
 - **Forward compatibility (iOS 26 / 27+):**
   - No `UIDynamicAnimator` or index-based icon origin setters (`originForIconAtIndex:`).
   - All private SpringBoard hooks live in separate Logos `%group` blocks guarded by `NSClassFromString` and `class_getInstanceMethod`, including both `SBIconController` (iOS 15–18) and `SBHomeScreenController` (iOS 26/27+) icon-manager event hooks.

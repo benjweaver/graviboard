@@ -1,6 +1,8 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "../Core/GravityConfig.h"
 
@@ -24,6 +26,9 @@ static void test_defaults_and_clamping(void) {
     assert(d.allow_rotation == true);
     assert(d.include_widgets == true);
     assert(d.include_dock == true);
+    assert(d.folder_mini_icons == false);
+    assert(d.include_app_library == true);
+    assert(d.app_library_all_apps == true);
     assert(d.finger_gravity == true);
     assert(fabs(d.finger_force - 1.0) < 1e-9);
     assert(d.touch_mode == GBTouchModeGrab);
@@ -131,12 +136,106 @@ static void test_physics_top_border_y(void) {
     assert(fabs(gb_physics_top_border_y(NAN, -4.0, NAN) - 0.0) < 1e-9);
 }
 
+static void fill_rgba_rect(uint8_t *buf, int stride, int x0, int y0, int w, int h, uint8_t alpha) {
+    for (int y = y0; y < y0 + h; y++) {
+        uint8_t *row = buf + (size_t)y * (size_t)stride;
+        for (int x = x0; x < x0 + w; x++) {
+            row[x * 4 + 0] = 200;
+            row[x * 4 + 1] = 120;
+            row[x * 4 + 2] = 240;
+            row[x * 4 + 3] = alpha;
+        }
+    }
+}
+
+static void test_mini_icon_rect_extraction(void) {
+    const int w = 180;
+    const int h = 180;
+    const int stride = w * 4;
+    uint8_t *buf = calloc((size_t)h * (size_t)stride, 1);
+    assert(buf != NULL);
+
+    GBPixelRect rects[4];
+
+    // 1. Completely transparent buffer -> 0
+    assert(gb_extract_mini_icon_rects_rgba(buf, w, h, stride, 24, rects) == 0);
+
+    // 2. Populated 2x2 cluster with transparent gutters -> 4 tight rects (+1px AA margin)
+    fill_rgba_rect(buf, stride, 10, 12, 72, 72, 255);
+    fill_rgba_rect(buf, stride, 98, 12, 72, 72, 255);
+    fill_rgba_rect(buf, stride, 10, 98, 72, 72, 255);
+    fill_rgba_rect(buf, stride, 98, 98, 72, 72, 255);
+    size_t n = gb_extract_mini_icon_rects_rgba(buf, w, h, stride, 24, rects);
+    assert(n == 4);
+    assert(rects[0].valid && rects[0].x == 9 && rects[0].y == 11 &&
+           rects[0].width == 74 && rects[0].height == 74);
+    assert(rects[1].valid && rects[1].x == 97 && rects[1].y == 11 &&
+           rects[1].width == 74 && rects[1].height == 74);
+    assert(rects[2].valid && rects[2].x == 9 && rects[2].y == 97 &&
+           rects[2].width == 74 && rects[2].height == 74);
+    assert(rects[3].valid && rects[3].x == 97 && rects[3].y == 97 &&
+           rects[3].width == 74 && rects[3].height == 74);
+
+    // 3. Only top 2 mini-icons populated -> 2 rects
+    memset(buf, 0, (size_t)h * (size_t)stride);
+    fill_rgba_rect(buf, stride, 10, 12, 72, 72, 255);
+    fill_rgba_rect(buf, stride, 98, 12, 72, 72, 255);
+    n = gb_extract_mini_icon_rects_rgba(buf, w, h, stride, 24, rects);
+    assert(n == 2);
+    assert(rects[0].valid && rects[1].valid && !rects[2].valid && !rects[3].valid);
+
+    // 4. Only 1 mini-icon populated -> 1 rect
+    memset(buf, 0, (size_t)h * (size_t)stride);
+    fill_rgba_rect(buf, stride, 98, 98, 72, 72, 255);
+    n = gb_extract_mini_icon_rects_rgba(buf, w, h, stride, 24, rects);
+    assert(n == 1);
+    assert(rects[0].valid && rects[0].x == 97 && rects[0].y == 97);
+
+    // 5. Fully opaque solid buffer (no transparent gutters) -> 0
+    fill_rgba_rect(buf, stride, 0, 0, w, h, 255);
+    assert(gb_extract_mini_icon_rects_rgba(buf, w, h, stride, 24, rects) == 0);
+
+    // 6. Invalid inputs -> 0
+    assert(gb_extract_mini_icon_rects_rgba(NULL, w, h, stride, 24, rects) == 0);
+    assert(gb_extract_mini_icon_rects_rgba(buf, 12, h, 12 * 4, 24, rects) == 0);
+    assert(gb_extract_mini_icon_rects_rgba(buf, w, 12, stride, 24, rects) == 0);
+    assert(gb_extract_mini_icon_rects_rgba(buf, w, h, stride - 4, 24, rects) == 0);
+    assert(gb_extract_mini_icon_rects_rgba(buf, w, h, stride, 24, NULL) == 0);
+
+    free(buf);
+}
+
+static void test_library_extra_icon_size(void) {
+    // Normal extra count fits at base_mini_size (~26pt)
+    double s1 = gb_library_extra_icon_size(414.0, 850.0, 60000.0, 60, 26.0);
+    assert(fabs(s1 - 26.0) < 1e-9);
+
+    // Large extra count shrinks smoothly into [16.0, 26.0)
+    double s2 = gb_library_extra_icon_size(414.0, 850.0, 60000.0, 240, 26.0);
+    assert(s2 >= 16.0 && s2 < 26.0);
+
+    // Extreme count floors at 16.0
+    double s3 = gb_library_extra_icon_size(414.0, 850.0, 60000.0, 2000, 26.0);
+    assert(fabs(s3 - 16.0) < 1e-9);
+
+    // Occupied area >= target area floors at 16.0
+    double s4 = gb_library_extra_icon_size(414.0, 850.0, 300000.0, 20, 26.0);
+    assert(fabs(s4 - 16.0) < 1e-9);
+
+    // Zero/invalid inputs return safe defaults
+    assert(fabs(gb_library_extra_icon_size(414.0, 850.0, 0.0, 0, 26.0) - 26.0) < 1e-9);
+    assert(fabs(gb_library_extra_icon_size(0.0, 850.0, 0.0, 50, 26.0) - 26.0) < 1e-9);
+    assert(fabs(gb_library_extra_icon_size(NAN, 850.0, NAN, 50, 0.0) - 26.0) < 1e-9);
+}
+
 int main(void) {
     test_defaults_and_clamping();
     test_os_version_support();
     test_3d_touch_helpers();
     test_status_bar_hit_band();
     test_physics_top_border_y();
+    test_mini_icon_rect_extraction();
+    test_library_extra_icon_size();
     printf("GravityConfigTests passed\n");
     return 0;
 }

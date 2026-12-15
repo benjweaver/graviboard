@@ -260,7 +260,7 @@ size_t gb_world_add_body_with_pivot(GBPhysicsWorld *world,
 
     double area = (2.0 * half_w) * (2.0 * half_h);
     double mass = area / 3600.0;
-    if (mass < 0.4) mass = 0.4;
+    if (mass < 0.18) mass = 0.18;
     if (mass > 16.0) mass = 16.0;
     double w = 2.0 * half_w;
     double h = 2.0 * half_h;
@@ -397,6 +397,23 @@ size_t gb_world_hit_test(const GBPhysicsWorld *world, double x, double y) {
         double local_x = dx * c + dy * s;
         double local_y = -dx * s + dy * c;
         if (fabs(local_x) <= b->half_w + 5.0 && fabs(local_y) <= b->half_h + 5.0) {
+            return i;
+        }
+    }
+    // Second pass with a minimum 40x40pt touch target for small mini-app bodies.
+    for (size_t idx = world->body_count; idx > 0; idx--) {
+        size_t i = idx - 1;
+        const GBBody *b = &world->bodies[i];
+        if (!b->active || (b->half_w >= 16.0 && b->half_h >= 16.0)) continue;
+        double dx = x - b->x;
+        double dy = y - b->y;
+        double c = b->cos_a;
+        double s = b->sin_a;
+        double local_x = dx * c + dy * s;
+        double local_y = -dx * s + dy * c;
+        double pad_w = fmax(b->half_w + 5.0, 20.0);
+        double pad_h = fmax(b->half_h + 5.0, 20.0);
+        if (fabs(local_x) <= pad_w && fabs(local_y) <= pad_h) {
             return i;
         }
     }

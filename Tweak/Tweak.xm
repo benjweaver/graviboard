@@ -262,6 +262,130 @@
         [[GBPhysicsController sharedController] deactivateAnimated:NO];
     }
     %orig;
+    [[GBPhysicsController sharedController] noteRootFolderPageDidChange];
+}
+
+%end
+
+%end
+
+#pragma mark - App Library Tracking & Guards
+
+%group LibraryViewControllerLifecycle
+
+%hook SBHLibraryViewController
+
+- (void)viewDidLoad {
+    %orig;
+    [[GBPhysicsController sharedController] noteLibraryViewLoaded:self];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    [[GBPhysicsController sharedController] noteLibraryViewAppeared:self];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    %orig;
+    [[GBPhysicsController sharedController] noteLibraryViewDisappeared:self];
+}
+
+- (void)viewWillTransitionToSize:(CGSize)size
+       withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+    if ([GBPhysicsController sharedController].isActive) {
+        [[GBPhysicsController sharedController] deactivateAnimated:NO];
+    }
+    %orig;
+}
+
+%end
+
+%end
+
+%group LibraryFolderPresentGuard
+
+%hook SBHLibraryViewController
+
+- (void)presentFolderForCategory:(id)category animated:(BOOL)animated completion:(id)completion {
+    if ([GBPhysicsController sharedController].isActive) {
+        [[GBPhysicsController sharedController] deactivateAnimated:NO];
+    }
+    %orig;
+}
+
+%end
+
+%end
+
+%group LibraryFolderDismissGuard
+
+%hook SBHLibraryViewController
+
+- (void)dismissFolderAnimated:(BOOL)animated completion:(id)completion {
+    if ([GBPhysicsController sharedController].isActive) {
+        [[GBPhysicsController sharedController] deactivateAnimated:NO];
+    }
+    %orig;
+}
+
+%end
+
+%end
+
+%group LibraryPodFolderTracking
+
+%hook SBHLibraryPodFolderView
+
+- (void)didMoveToWindow {
+    %orig;
+    if (self.window) {
+        [[GBPhysicsController sharedController] registerLibraryPodFolderView:self];
+    }
+}
+
+%end
+
+%end
+
+%group LibraryPodFolderScroll
+
+%hook SBHLibraryPodFolderView
+
+- (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
+    if ([GBPhysicsController sharedController].isActive) {
+        [[GBPhysicsController sharedController] deactivateAnimated:YES];
+    }
+    %orig;
+}
+
+%end
+
+%end
+
+%group LibrarySearchActivation
+
+%hook SBHLibrarySearchController
+
+- (void)setActive:(BOOL)active {
+    if (active && [GBPhysicsController sharedController].isActive) {
+        [[GBPhysicsController sharedController] deactivateAnimated:NO];
+    }
+    %orig;
+}
+
+%end
+
+%end
+
+%group LibrarySearchAnimatedActivation
+
+%hook SBHLibrarySearchController
+
+- (void)setActive:(BOOL)active animated:(BOOL)animated {
+    if (active && [GBPhysicsController sharedController].isActive) {
+        [[GBPhysicsController sharedController] deactivateAnimated:NO];
+    }
+    %orig;
 }
 
 %end
@@ -478,5 +602,35 @@ static BOOL GBHasMethod(Class cls, SEL selector) {
         %init(StatusBarWindowTracking);
     } else if (GBHasMethod(NSClassFromString(@"UIStatusBarWindow"), @selector(hitTest:withEvent:))) {
         %init(UIStatusBarWindowFallback);
+    }
+
+    Class libraryVCClass = NSClassFromString(@"SBHLibraryViewController");
+    if (GBHasMethod(libraryVCClass, @selector(viewDidLoad)) &&
+        GBHasMethod(libraryVCClass, @selector(viewDidAppear:)) &&
+        GBHasMethod(libraryVCClass, @selector(viewWillDisappear:)) &&
+        GBHasMethod(libraryVCClass, @selector(viewWillTransitionToSize:withTransitionCoordinator:))) {
+        %init(LibraryViewControllerLifecycle);
+    }
+    if (GBHasMethod(libraryVCClass, @selector(presentFolderForCategory:animated:completion:))) {
+        %init(LibraryFolderPresentGuard);
+    }
+    if (GBHasMethod(libraryVCClass, @selector(dismissFolderAnimated:completion:))) {
+        %init(LibraryFolderDismissGuard);
+    }
+
+    Class podFolderViewClass = NSClassFromString(@"SBHLibraryPodFolderView");
+    if (GBHasMethod(podFolderViewClass, @selector(didMoveToWindow))) {
+        %init(LibraryPodFolderTracking);
+    }
+    if (GBHasMethod(podFolderViewClass, @selector(scrollViewWillBeginDragging:))) {
+        %init(LibraryPodFolderScroll);
+    }
+
+    Class librarySearchClass = NSClassFromString(@"SBHLibrarySearchController");
+    if (GBHasMethod(librarySearchClass, @selector(setActive:))) {
+        %init(LibrarySearchActivation);
+    }
+    if (GBHasMethod(librarySearchClass, @selector(setActive:animated:))) {
+        %init(LibrarySearchAnimatedActivation);
     }
 }

@@ -9,10 +9,10 @@
 extern "C" {
 #endif
 
-#define GB_MAX_BODIES 96
+#define GB_MAX_BODIES 320
 #define GB_MAX_GRABS 5
 #define GB_MAX_FIELDS 5
-#define GB_MAX_CONTACTS 512
+#define GB_MAX_CONTACTS 2048
 
 typedef struct {
     uintptr_t id;
