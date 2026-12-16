@@ -83,6 +83,7 @@
     NSMutableArray<UIView *> *_tileViews;
     CALayer * __unsafe_unretained _renderLayers[GB_MAX_BODIES];
     NSMutableDictionary<NSNumber *, NSNumber *> *_touchLastTimestamps;
+    NSMutableDictionary<NSNumber *, NSMutableDictionary *> *_touchStates;
     NSMutableSet<NSNumber *> *_grabbingTouches;
     UILabel *_statusLabel;
     UIButton *_toggleButton;
@@ -156,6 +157,7 @@ static double GBSandboxDoublePref(CFStringRef key, double fallback) {
     [self loadLiveConfig];
     _tileViews = [NSMutableArray array];
     _touchLastTimestamps = [NSMutableDictionary dictionary];
+    _touchStates = [NSMutableDictionary dictionary];
     _grabbingTouches = [NSMutableSet set];
     _motionManager = [[CMMotionManager alloc] init];
     _lastHapticTimestamp = -10.0;
@@ -393,6 +395,7 @@ static double GBSandboxDoublePref(CFStringRef key, double fallback) {
     gb_world_clear_grabs(&_world);
     gb_world_clear_fields(&_world);
     [_touchLastTimestamps removeAllObjects];
+    [_touchStates removeAllObjects];
     [_grabbingTouches removeAllObjects];
 
     UIButtonConfiguration *cfg = _toggleButton.configuration;
@@ -446,6 +449,19 @@ static double GBSandboxDoublePref(CFStringRef key, double fallback) {
         }
     }
 
+    if (_touchStates.count > 0) {
+        CFTimeInterval touchNow = CACurrentMediaTime();
+        for (NSNumber *tid in [_touchStates allKeys]) {
+            NSDictionary *state = _touchStates[tid];
+            if ([state[@"fieldActive"] boolValue]) {
+                CGPoint pt = [state[@"point"] CGPointValue];
+                gb_world_set_field_touch(&_world, (uintptr_t)tid.unsignedLongLongValue, true,
+                                         pt.x, pt.y,
+                                         [self fieldStrengthForTouchState:state now:touchNow], 40.0);
+            }
+        }
+    }
+
     GBStepResult result = gb_world_step(&_world, dt);
 
     BOOL openedTransaction = NO;
@@ -477,8 +493,15 @@ static double GBSandboxDoublePref(CFStringRef key, double fallback) {
 
 #pragma mark - GBSandboxViewTouchDelegate
 
-- (double)fieldStrengthForTouch:(UITouch *)touch {
-    double forceScale = (touch.force > 0.0) ? (1.0 + touch.force * 0.45) : 1.0;
+- (double)fieldStrengthForTouchState:(NSDictionary *)state now:(CFTimeInterval)now {
+    double startTime = [state[@"startTime"] doubleValue];
+    double holdSeconds = (now > startTime) ? (now - startTime) : 0.0;
+    double forceScale = state
+        ? gb_touch_force_scale([state[@"force"] doubleValue],
+                               [state[@"maxForce"] doubleValue],
+                               holdSeconds,
+                               [state[@"radius"] doubleValue])
+        : 1.30;
     double scale = _config.finger_force * forceScale;
     if (_config.touch_mode == GBTouchModeRepel) return -5500.0 * scale;
     if (_config.touch_mode == GBTouchModeAttract) return 5000.0 * scale;
@@ -490,11 +513,21 @@ static double GBSandboxDoublePref(CFStringRef key, double fallback) {
         [self startSimulation];
     }
     uintptr_t touchId = (uintptr_t)(__bridge void *)touch;
-    _touchLastTimestamps[@(touchId)] = @(CACurrentMediaTime());
+    CFTimeInterval now = CACurrentMediaTime();
+    _touchLastTimestamps[@(touchId)] = @(now);
+    NSMutableDictionary *state = [@{
+        @"startTime": @(now),
+        @"point": [NSValue valueWithCGPoint:point],
+        @"force": @(touch.force),
+        @"maxForce": @(touch.maximumPossibleForce),
+        @"radius": @(touch.majorRadius),
+        @"fieldActive": @NO,
+    } mutableCopy];
+    _touchStates[@(touchId)] = state;
 
     if (_config.touch_mode == GBTouchModeTapBlast) {
-        double forceScale = (touch.force > 0.0) ? (1.0 + touch.force * 0.35) : 1.0;
-        gb_world_apply_blast_at(&_world, point.x, point.y, 850.0 * _config.finger_force * forceScale);
+        double blastScale = gb_touch_blast_scale(touch.force, touch.maximumPossibleForce, touch.majorRadius);
+        gb_world_apply_blast_at(&_world, point.x, point.y, 850.0 * _config.finger_force * blastScale);
         _statusLabel.text = @"Tap Blast!";
     } else if (_config.touch_mode == GBTouchModeGrab) {
         size_t hit = gb_world_hit_test(&_world, point.x, point.y);
@@ -504,15 +537,17 @@ static double GBSandboxDoublePref(CFStringRef key, double fallback) {
             }
             _statusLabel.text = @"Grabbing tile — drag and release to fling";
         } else if (_config.finger_gravity) {
+            state[@"fieldActive"] = @YES;
             gb_world_set_field_touch(&_world, touchId, true, point.x, point.y,
-                                     [self fieldStrengthForTouch:touch], 40.0);
-            _statusLabel.text = (touch.force > 0.0)
+                                     [self fieldStrengthForTouchState:state now:now], 40.0);
+            _statusLabel.text = (touch.maximumPossibleForce > 0.0 && touch.force > 0.0)
                 ? [NSString stringWithFormat:@"Finger gravity — force %.2f", touch.force]
-                : @"Finger gravity active";
+                : @"Finger gravity active — hold to charge";
         }
     } else if (_config.touch_mode != GBTouchModeOff) {
+        state[@"fieldActive"] = @YES;
         gb_world_set_field_touch(&_world, touchId, true, point.x, point.y,
-                                 [self fieldStrengthForTouch:touch], 40.0);
+                                 [self fieldStrengthForTouchState:state now:now], 40.0);
         _statusLabel.text = (_config.touch_mode == GBTouchModeRepel)
             ? @"Repel field active" : @"Attract field active";
     }
@@ -526,13 +561,22 @@ static double GBSandboxDoublePref(CFStringRef key, double fallback) {
     double dt = prev ? (now - prev.doubleValue) : (1.0 / 60.0);
     _touchLastTimestamps[@(touchId)] = @(now);
 
+    NSMutableDictionary *state = _touchStates[@(touchId)];
+    if (state) {
+        state[@"point"] = [NSValue valueWithCGPoint:point];
+        state[@"force"] = @(touch.force);
+        state[@"maxForce"] = @(touch.maximumPossibleForce);
+        state[@"radius"] = @(touch.majorRadius);
+    }
+
     if ([_grabbingTouches containsObject:@(touchId)]) {
         gb_world_move_grab_touch(&_world, touchId, point.x, point.y, dt);
     } else if (_config.touch_mode == GBTouchModeAttract || _config.touch_mode == GBTouchModeRepel ||
                (_config.touch_mode == GBTouchModeGrab && _config.finger_gravity)) {
+        if (state) state[@"fieldActive"] = @YES;
         gb_world_set_field_touch(&_world, touchId, true, point.x, point.y,
-                                 [self fieldStrengthForTouch:touch], 40.0);
-        if (touch.force > 0.0) {
+                                 [self fieldStrengthForTouchState:state now:now], 40.0);
+        if (touch.maximumPossibleForce > 0.0 && touch.force > 0.0) {
             _statusLabel.text = [NSString stringWithFormat:@"%@ — force %.2f",
                                  (_config.touch_mode == GBTouchModeRepel) ? @"Repel" : @"Attract",
                                  touch.force];
@@ -543,6 +587,7 @@ static double GBSandboxDoublePref(CFStringRef key, double fallback) {
 - (void)sandboxEndedTouch:(UITouch *)touch {
     uintptr_t touchId = (uintptr_t)(__bridge void *)touch;
     [_touchLastTimestamps removeObjectForKey:@(touchId)];
+    [_touchStates removeObjectForKey:@(touchId)];
     if ([_grabbingTouches containsObject:@(touchId)]) {
         [_grabbingTouches removeObject:@(touchId)];
         gb_world_end_grab_touch(&_world, touchId);

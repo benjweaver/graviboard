@@ -160,6 +160,36 @@ bool gb_3d_touch_should_trigger(double force,
     return (force / maximum_possible_force) >= gb_3d_touch_threshold_for_sensitivity(sensitivity);
 }
 
+double gb_touch_force_scale(double force,
+                            double maximum_possible_force,
+                            double hold_seconds,
+                            double major_radius) {
+    if (isfinite(maximum_possible_force) && maximum_possible_force > 0.0 &&
+        isfinite(force) && force > 0.0) {
+        double norm = gb_clamp_double(force / maximum_possible_force, 0.0, 1.0, 0.0);
+        return 1.15 + norm * 2.15;
+    }
+    double hold = (isfinite(hold_seconds) && hold_seconds > 0.0) ? hold_seconds : 0.0;
+    double t = gb_clamp_double(hold / 0.85, 0.0, 1.0, 0.0);
+    double ramp = 1.0 - (1.0 - t) * (1.0 - t);
+    double rad = isfinite(major_radius) ? major_radius : 0.0;
+    double pad = gb_clamp_double((rad - 18.0) / 36.0, 0.0, 1.0, 0.0);
+    return 1.30 + ramp * 1.35 + pad * 0.35;
+}
+
+double gb_touch_blast_scale(double force,
+                            double maximum_possible_force,
+                            double major_radius) {
+    if (isfinite(maximum_possible_force) && maximum_possible_force > 0.0 &&
+        isfinite(force) && force > 0.0) {
+        double norm = gb_clamp_double(force / maximum_possible_force, 0.0, 1.0, 0.0);
+        return 1.15 + norm * 1.45;
+    }
+    double rad = isfinite(major_radius) ? major_radius : 0.0;
+    double pad = gb_clamp_double((rad - 18.0) / 36.0, 0.0, 1.0, 0.0);
+    return 1.35 + pad * 0.45;
+}
+
 double gb_status_bar_hit_band_height(double status_bar_height, double safe_area_top) {
     double sb = (isfinite(status_bar_height) && status_bar_height > 0.0) ? status_bar_height : 0.0;
     double sa = (isfinite(safe_area_top) && safe_area_top > 0.0) ? safe_area_top : 0.0;
@@ -300,7 +330,7 @@ double gb_library_extra_icon_size(double stage_width,
     }
 
     double occ = (isfinite(occupied_area) && occupied_area > 0.0) ? occupied_area : 0.0;
-    double target_area = stage_width * stage_height * 0.56;
+    double target_area = stage_width * stage_height * 0.44;
     double available = target_area - occ;
     if (available <= 0.0) {
         return 16.0;

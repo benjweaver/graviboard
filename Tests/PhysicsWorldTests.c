@@ -264,7 +264,7 @@ static void test_mixed_full_and_mini_app_bodies(void) {
         double y = 660.0 + (i / 8) * 44.0;
         size_t idx = gb_world_add_body(&world, (uintptr_t)(100 + i), x, y, 12.0, 12.0, false, false);
         assert(idx != SIZE_MAX);
-        assert(world.bodies[idx].mass < 0.25);
+        assert(world.bodies[idx].mass >= 0.40 && world.bodies[idx].mass < 0.50);
     }
 
     gb_world_apply_scatter_impulse(&world, 130.0);
@@ -364,6 +364,73 @@ static void test_moving_folder_with_spilling_mini_apps(void) {
     free(world);
 }
 
+static void test_grab_fling_and_hold_decay(void) {
+    GBPhysicsWorld world;
+    gb_world_init(&world, (GBWorldBounds){0.0, 0.0, 414.0, 896.0});
+    gb_world_set_gravity(&world, 0.0, 0.0);
+
+    // 1. Crisp flick imparts substantial release velocity.
+    size_t idx = gb_world_add_body(&world, 1, 120.0, 400.0, 30.0, 30.0, false, false);
+    assert(gb_world_begin_grab_touch(&world, 11, idx, 120.0, 400.0));
+    for (int i = 1; i <= 5; i++) {
+        gb_world_move_grab_touch(&world, 11, 120.0 + i * 24.0, 400.0 - i * 12.0, 1.0 / 60.0);
+        gb_world_step(&world, 1.0 / 60.0);
+    }
+    gb_world_end_grab_touch(&world, 11);
+    assert(world.bodies[idx].vx > 700.0 && world.bodies[idx].vy < -300.0);
+
+    // 2. Holding still for > 0.15s before release decays fling velocity cleanly.
+    gb_world_init(&world, (GBWorldBounds){0.0, 0.0, 414.0, 896.0});
+    gb_world_set_gravity(&world, 0.0, 0.0);
+    idx = gb_world_add_body(&world, 2, 120.0, 400.0, 30.0, 30.0, false, false);
+    assert(gb_world_begin_grab_touch(&world, 22, idx, 120.0, 400.0));
+    for (int i = 1; i <= 5; i++) {
+        gb_world_move_grab_touch(&world, 22, 120.0 + i * 24.0, 400.0, 1.0 / 60.0);
+        gb_world_step(&world, 1.0 / 60.0);
+    }
+    for (int i = 0; i < 15; i++) {
+        gb_world_step(&world, 1.0 / 60.0);
+    }
+    gb_world_end_grab_touch(&world, 22);
+    assert(fabs(world.bodies[idx].vx) < 80.0);
+}
+
+static void test_long_range_field_pull(void) {
+    GBPhysicsWorld world;
+    gb_world_init(&world, (GBWorldBounds){0.0, 0.0, 414.0, 896.0});
+    gb_world_set_gravity(&world, 0.0, 2800.0);
+
+    // Body resting near floor 300pt away from an upward finger gravity field (non-3D-Touch 1.5x strength).
+    size_t idx = gb_world_add_body(&world, 1, 200.0, 750.0, 30.0, 30.0, false, false);
+    gb_world_set_field_touch(&world, 1, true, 200.0, 450.0, 4500.0 * 1.5, 44.0);
+    for (int f = 0; f < 30; f++) {
+        gb_world_step(&world, 1.0 / 60.0);
+    }
+    assert(world.bodies[idx].vy < -150.0 && world.bodies[idx].y < 720.0);
+}
+
+static void test_mini_icons_gentler_gravity(void) {
+    GBPhysicsWorld world;
+    gb_world_init(&world, (GBWorldBounds){0.0, 0.0, 414.0, 896.0});
+    gb_world_set_gravity(&world, 0.0, 2800.0);
+
+    size_t full_idx = gb_world_add_body(&world, 1, 120.0, 100.0, 30.0, 30.0, false, false);
+    size_t mini_idx = gb_world_add_body(&world, 2, 280.0, 100.0, 10.0, 10.0, false, false);
+    assert(full_idx == 0 && mini_idx == 1);
+    assert(fabs(world.bodies[full_idx].gravity_scale - 1.0) < 1e-9);
+    assert(fabs(world.bodies[full_idx].extra_damping) < 1e-9);
+    assert(world.bodies[mini_idx].gravity_scale < 0.65);
+    assert(world.bodies[mini_idx].extra_damping > 0.5);
+
+    for (int f = 0; f < 15; f++) {
+        gb_world_step(&world, 1.0 / 60.0);
+        assert_all_finite_and_contained(&world);
+    }
+
+    assert(world.bodies[mini_idx].y < world.bodies[full_idx].y - 25.0);
+    assert(world.bodies[mini_idx].vy < world.bodies[full_idx].vy * 0.75);
+}
+
 int main(void) {
     test_free_fall_and_wall_bounce();
     test_twelve_icon_stack_stability();
@@ -378,6 +445,9 @@ int main(void) {
     test_mixed_full_and_mini_app_bodies();
     test_220_body_drawer_stress();
     test_moving_folder_with_spilling_mini_apps();
+    test_grab_fling_and_hold_decay();
+    test_long_range_field_pull();
+    test_mini_icons_gentler_gravity();
     printf("PhysicsWorldTests passed\n");
     return 0;
 }

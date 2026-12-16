@@ -228,6 +228,32 @@ static void test_library_extra_icon_size(void) {
     assert(fabs(gb_library_extra_icon_size(NAN, 850.0, NAN, 50, 0.0) - 26.0) < 1e-9);
 }
 
+static void test_touch_force_and_blast_scaling(void) {
+    // 3D Touch pressure scales monotonically from 1.15 to 3.30.
+    double f_low = gb_touch_force_scale(0.5, 6.667, 0.0, 20.0);
+    double f_mid = gb_touch_force_scale(3.3335, 6.667, 0.0, 20.0);
+    double f_high = gb_touch_force_scale(6.667, 6.667, 0.0, 20.0);
+    assert(f_low > 1.15 && f_mid > f_low && f_high > f_mid);
+    assert(fabs(f_high - 3.30) < 1e-6);
+
+    // Non-3D-Touch starts responsive (> 1.25x), ramps smoothly over 0.85s hold, and gains pad radius boost.
+    double n0 = gb_touch_force_scale(0.0, 0.0, 0.0, 18.0);
+    double n_half = gb_touch_force_scale(0.0, 0.0, 0.425, 18.0);
+    double n_full = gb_touch_force_scale(0.0, 0.0, 1.0, 18.0);
+    double n_wide = gb_touch_force_scale(0.0, 0.0, 1.0, 54.0);
+    assert(n0 >= 1.25 && n_half > n0 && n_full > n_half && n_wide > n_full);
+    assert(fabs(n_wide - 3.00) < 1e-6);
+
+    // Blast scaling for 3D Touch and non-3D-Touch.
+    double b_3d_light = gb_touch_blast_scale(1.0, 6.667, 20.0);
+    double b_3d_firm = gb_touch_blast_scale(6.667, 6.667, 20.0);
+    assert(b_3d_light > 1.15 && fabs(b_3d_firm - 2.60) < 1e-6);
+
+    double b_flat = gb_touch_blast_scale(0.0, 0.0, 18.0);
+    double b_pad = gb_touch_blast_scale(0.0, 0.0, 54.0);
+    assert(fabs(b_flat - 1.35) < 1e-6 && fabs(b_pad - 1.80) < 1e-6);
+}
+
 int main(void) {
     test_defaults_and_clamping();
     test_os_version_support();
@@ -236,6 +262,7 @@ int main(void) {
     test_physics_top_border_y();
     test_mini_icon_rect_extraction();
     test_library_extra_icon_size();
+    test_touch_force_and_blast_scaling();
     printf("GravityConfigTests passed\n");
     return 0;
 }

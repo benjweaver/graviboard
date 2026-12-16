@@ -12,7 +12,7 @@ extern "C" {
 #define GB_MAX_BODIES 320
 #define GB_MAX_GRABS 5
 #define GB_MAX_FIELDS 5
-#define GB_MAX_CONTACTS 2048
+#define GB_MAX_CONTACTS 4096
 
 typedef struct {
     uintptr_t id;
@@ -40,6 +40,8 @@ typedef struct {
     double inv_inertia;
     double restitution;
     double friction;
+    double gravity_scale;
+    double extra_damping;
     double sleep_timer;
     double last_render_tx;
     double last_render_ty;
@@ -78,6 +80,7 @@ typedef struct {
     double target_y;
     double release_vx;
     double release_vy;
+    double last_move_age;
 } GBGrabSlot;
 
 typedef struct {

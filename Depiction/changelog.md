@@ -1,3 +1,10 @@
+## 0.1.4 - 2026-12-15
+
+- **Smoother App Library physics**: tightened the drawer fill budget (~44% filled) with non-overlapping spawn placement and gentler initial impulses for generous open airspace, expanded solver capacity to 4096 contacts and 10 velocity iterations with capped Baumgarte bias and smoothed mass scaling, and isolated active-stage gestures so App Library pull-to-search or swipe gestures never interrupt icon drags.
+- **Lighter mini-icon gravity & air drag**: small/mini icons (`< 44 pt`) now experience gentler size-scaled gravity and higher aerodynamic linear and angular drag so they drift and flutter naturally around full-size icons and widgets.
+- **Upgraded touch play & non-3D-Touch parity**: upgraded finger fields to screen-wide blended `1/r + 1/r²` falloff, added live hold-to-charge (`1.30–3.0×` over `0.85s`) and touch-radius scaling on non-3D-Touch devices (in both SpringBoard and Settings **Test Gravity**), refined grab/fling release velocity with stationary hold decay, added a playful empty-space tap pop (when wallpaper tap trigger is Off), and guarded active Finger Gravity play against accidental Haptic Touch deactivation.
+- **Simplified App Library Settings**: removed the redundant **Include All Drawer Apps** toggle from Settings so including all apps across every App Library category is always-on default behavior when **Enable in App Library** is on.
+
 ## 0.1.3 - 2026-12-15
 
 - **App Library (App Drawer) physics sandbox**: activate Graviboard inside the App Library pods view or an expanded category folder, splitting each pod's 2×2 mini-app cluster into individual floating mini-icons, spawning all remaining installed drawer apps across scrolled-off categories (keeping primary pod apps full-size and overflow apps mini-sized), and smoothly fading out App Library chrome and wallpaper blur so the live wallpaper becomes an open icon sandbox canvas until deactivation.

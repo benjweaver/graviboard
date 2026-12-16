@@ -118,6 +118,18 @@ double gb_physics_top_border_y(double status_bar_height,
                                double safe_area_top,
                                double display_corner_radius);
 
+// Computes touch force field multiplier: uses hardware 3D Touch pressure when available,
+// or a smooth hold-duration charge + touch-radius boost on non-3D-Touch displays.
+double gb_touch_force_scale(double force,
+                            double maximum_possible_force,
+                            double hold_seconds,
+                            double major_radius);
+
+// Computes tap/shockwave blast multiplier for 3D Touch and non-3D-Touch hardware.
+double gb_touch_blast_scale(double force,
+                            double maximum_possible_force,
+                            double major_radius);
+
 // Returns true for iOS 15 and all later major releases (18, 26, 27+, ...).
 bool gb_os_version_supported(int major_version);
 

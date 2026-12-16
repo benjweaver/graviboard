@@ -67,7 +67,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Version",
-          "text": "0.1.3"
+          "text": "0.1.4"
         },
         {
           "class": "DepictionTableTextView",
@@ -107,7 +107,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Versions here",
-          "text": "0.1.3, 0.1.2, 0.1.1, 0.1.0"
+          "text": "0.1.4, 0.1.3, 0.1.2, 0.1.1, 0.1.0"
         },
         {
           "class": "DepictionSeparatorView"
@@ -142,6 +142,19 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionHeaderView",
+          "title": "0.1.4 · 2026-12-15",
+          "useBottomMargin": false
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- **Smoother App Library physics**: tightened the drawer fill budget (~44% filled) with non-overlapping spawn placement and gentler initial impulses for generous open airspace, expanded solver capacity to 4096 contacts and 10 velocity iterations with capped Baumgarte bias and smoothed mass scaling, and isolated active-stage gestures so App Library pull-to-search or swipe gestures never interrupt icon drags.\n- **Lighter mini-icon gravity & air drag**: small/mini icons (`< 44 pt`) now experience gentler size-scaled gravity and higher aerodynamic linear and angular drag so they drift and flutter naturally around full-size icons and widgets.\n- **Upgraded touch play & non-3D-Touch parity**: upgraded finger fields to screen-wide blended `1/r + 1/r²` falloff, added live hold-to-charge (`1.30–3.0×` over `0.85s`) and touch-radius scaling on non-3D-Touch devices (in both SpringBoard and Settings **Test Gravity**), refined grab/fling release velocity with stationary hold decay, added a playful empty-space tap pop (when wallpaper tap trigger is Off), and guarded active Finger Gravity play against accidental Haptic Touch deactivation.\n- **Simplified App Library Settings**: removed the redundant **Include All Drawer Apps** toggle from Settings so including all apps across every App Library category is always-on default behavior when **Enable in App Library** is on.",
+          "useSpacing": true
+        },
+        {
+          "class": "DepictionSeparatorView"
+        },
         {
           "class": "DepictionHeaderView",
           "title": "0.1.3 · 2026-12-15",

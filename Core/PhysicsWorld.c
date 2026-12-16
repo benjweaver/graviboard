@@ -5,7 +5,7 @@
 #include <string.h>
 
 static const int kGBSubsteps = 2;
-static const int kGBVelocityIterations = 8;
+static const int kGBVelocityIterations = 10;
 static const double kGBMaxDt = 1.0 / 30.0;
 static const double kGBMaxLinearSpeed = 4800.0;
 static const double kGBMaxAngularSpeed = 28.0;
@@ -259,12 +259,14 @@ size_t gb_world_add_body_with_pivot(GBPhysicsWorld *world,
     b->half_h = half_h;
 
     double area = (2.0 * half_w) * (2.0 * half_h);
-    double mass = area / 3600.0;
-    if (mass < 0.18) mass = 0.18;
-    if (mass > 16.0) mass = 16.0;
+    double mass = pow(area / 3600.0, 0.65);
+    if (mass < 0.42) mass = 0.42;
+    if (mass > 4.5) mass = 4.5;
     double w = 2.0 * half_w;
     double h = 2.0 * half_h;
     double inertia = (mass * (w * w + h * h)) / 12.0;
+    double min_side = (w < h) ? w : h;
+    double smallness = gb_clamp((44.0 - min_side) / (44.0 - 16.0), 0.0, 1.0);
 
     b->mass = mass;
     b->inv_mass = 1.0 / mass;
@@ -272,6 +274,8 @@ size_t gb_world_add_body_with_pivot(GBPhysicsWorld *world,
     b->inv_inertia = world->allow_rotation ? (1.0 / inertia) : 0.0;
     b->restitution = world->default_restitution;
     b->friction = world->default_friction;
+    b->gravity_scale = 1.0 - 0.58 * smallness;
+    b->extra_damping = 1.35 * smallness;
     b->is_widget = is_widget;
     b->is_dock = is_dock;
     b->active = true;
@@ -469,6 +473,7 @@ bool gb_world_begin_grab_touch(GBPhysicsWorld *world,
     slot->target_y = pointer_y;
     slot->release_vx = 0.0;
     slot->release_vy = 0.0;
+    slot->last_move_age = 0.0;
     b->grab_count += 1;
     return true;
 }
@@ -492,13 +497,17 @@ void gb_world_move_grab_touch(GBPhysicsWorld *world,
     slot->target_x = pointer_x;
     slot->target_y = pointer_y;
     if (isfinite(dt_sec) && dt_sec > 1e-4) {
-        double inst_vx = (pointer_x - prev_x) / dt_sec;
-        double inst_vy = (pointer_y - prev_y) / dt_sec;
-        inst_vx = gb_clamp(inst_vx, -kGBMaxLinearSpeed, kGBMaxLinearSpeed);
-        inst_vy = gb_clamp(inst_vy, -kGBMaxLinearSpeed, kGBMaxLinearSpeed);
-        slot->release_vx = 0.45 * slot->release_vx + 0.55 * inst_vx;
-        slot->release_vy = 0.45 * slot->release_vy + 0.55 * inst_vy;
+        double step_dist = hypot(pointer_x - prev_x, pointer_y - prev_y);
+        if (step_dist >= 1.5 || slot->last_move_age > 0.04) {
+            double inst_vx = (pointer_x - prev_x) / dt_sec;
+            double inst_vy = (pointer_y - prev_y) / dt_sec;
+            inst_vx = gb_clamp(inst_vx, -kGBMaxLinearSpeed, kGBMaxLinearSpeed);
+            inst_vy = gb_clamp(inst_vy, -kGBMaxLinearSpeed, kGBMaxLinearSpeed);
+            slot->release_vx = 0.45 * slot->release_vx + 0.55 * inst_vx;
+            slot->release_vy = 0.45 * slot->release_vy + 0.55 * inst_vy;
+        }
     }
+    slot->last_move_age = 0.0;
 }
 
 void gb_world_end_grab_touch(GBPhysicsWorld *world, uintptr_t touch_id) {
@@ -511,8 +520,8 @@ void gb_world_end_grab_touch(GBPhysicsWorld *world, uintptr_t touch_id) {
         GBBody *b = &world->bodies[slot->body_index];
         if (b->grab_count > 0) b->grab_count -= 1;
         if (b->grab_count == 0) {
-            double blend_vx = 0.35 * b->vx + 0.75 * slot->release_vx;
-            double blend_vy = 0.35 * b->vy + 0.75 * slot->release_vy;
+            double blend_vx = 0.25 * b->vx + 0.90 * slot->release_vx;
+            double blend_vy = 0.25 * b->vy + 0.90 * slot->release_vy;
             b->vx = gb_clamp(blend_vx, -kGBMaxLinearSpeed, kGBMaxLinearSpeed);
             b->vy = gb_clamp(blend_vy, -kGBMaxLinearSpeed, kGBMaxLinearSpeed);
         }
@@ -693,6 +702,7 @@ static void gb_push_contact(GBPhysicsWorld *world,
     double baume = (penetration > kGBSlop && sub_dt > 1e-6)
         ? ((kGBBaumgarte / sub_dt) * (penetration - kGBSlop))
         : 0.0;
+    if (baume > 260.0) baume = 260.0;
 
     if (-vn0 > *max_impact) *max_impact = -vn0;
 
@@ -960,8 +970,8 @@ GBStepResult gb_world_step(GBPhysicsWorld *world, double dt_sec) {
             if (!b->active || b->sleeping) continue;
 
             if (b->grab_count == 0) {
-                b->vx += world->gravity_x * sub_dt;
-                b->vy += world->gravity_y * sub_dt;
+                b->vx += world->gravity_x * b->gravity_scale * sub_dt;
+                b->vy += world->gravity_y * b->gravity_scale * sub_dt;
 
                 if (any_field_active) {
                     for (int f = 0; f < GB_MAX_FIELDS; f++) {
@@ -972,36 +982,52 @@ GBStepResult gb_world_step(GBPhysicsWorld *world, double dt_sec) {
                         double dist = sqrt(fx * fx + fy * fy);
                         if (dist > 1e-3) {
                             double clamped_r = (dist < slot->min_radius) ? slot->min_radius : dist;
-                            double accel = (slot->strength * 14000.0) / (clamped_r * clamped_r);
-                            accel = gb_clamp(accel, -9000.0, 9000.0);
+                            double accel = (slot->strength * 145.0) / (clamped_r + 22.0) +
+                                           (slot->strength * 3500.0) / (clamped_r * clamped_r);
+                            accel = gb_clamp(accel, -11000.0, 11000.0);
                             b->vx += (fx / dist) * accel * sub_dt;
                             b->vy += (fy / dist) * accel * sub_dt;
                         }
                     }
                 }
 
-                b->vx *= lin_damp;
-                b->vy *= lin_damp;
-                b->omega *= ang_damp;
+                if (b->extra_damping > 0.0) {
+                    double b_lin = exp(-(world->linear_damping + b->extra_damping) * sub_dt);
+                    double b_ang = exp(-(kGBAngularDamping + b->extra_damping * 1.05) * sub_dt);
+                    b->vx *= b_lin;
+                    b->vy *= b_lin;
+                    b->omega *= b_ang;
+                } else {
+                    b->vx *= lin_damp;
+                    b->vy *= lin_damp;
+                    b->omega *= ang_damp;
+                }
             }
         }
 
         if (any_grab_active) {
             for (int g = 0; g < GB_MAX_GRABS; g++) {
-                const GBGrabSlot *slot = &world->grabs[g];
+                GBGrabSlot *slot = &world->grabs[g];
                 if (!slot->active || slot->body_index >= world->body_count) continue;
                 GBBody *b = &world->bodies[slot->body_index];
                 if (!b->active) continue;
                 b->sleeping = false;
                 b->sleep_timer = 0.0;
 
+                slot->last_move_age += sub_dt;
+                if (slot->last_move_age > 0.06) {
+                    double hold_decay = exp(-18.0 * sub_dt);
+                    slot->release_vx *= hold_decay;
+                    slot->release_vy *= hold_decay;
+                }
+
                 GBVec2 r = gb_rot(gb_vec(slot->local_x, slot->local_y), b->cos_a, b->sin_a);
                 GBVec2 world_anchor = gb_add(gb_vec(b->x, b->y), r);
                 GBVec2 err = gb_sub(gb_vec(slot->target_x, slot->target_y), world_anchor);
                 GBVec2 point_vel = gb_vec(b->vx - b->omega * r.y, b->vy + b->omega * r.x);
 
-                const double kp = 950.0;
-                const double kd = 42.0;
+                const double kp = 1150.0;
+                const double kd = 46.0;
                 GBVec2 force = gb_sub(gb_scale(err, kp * b->mass), gb_scale(point_vel, kd * b->mass));
                 GBVec2 impulse = gb_scale(force, sub_dt);
                 b->vx += impulse.x * b->inv_mass;

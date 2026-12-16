@@ -146,7 +146,11 @@ static BOOL GBDeviceSupports3DTouchForView(UIView *view) {
 @property (nonatomic) CFTimeInterval lastTime;
 @property (nonatomic) CGFloat maxTravel;
 @property (nonatomic) BOOL isGrabbing;
+@property (nonatomic) BOOL isFieldActive;
 @property (nonatomic) NSUInteger grabbedBodyIndex;
+@property (nonatomic) CGFloat lastForce;
+@property (nonatomic) CGFloat maxForce;
+@property (nonatomic) CGFloat majorRadius;
 @end
 
 @implementation GBTouchTrack
@@ -207,10 +211,12 @@ static BOOL GBDeviceSupports3DTouchForView(UIView *view) {
     if ([[GBPhysicsController sharedController] isOwnedGestureRecognizer:gestureRecognizer]) {
         return YES;
     }
-    if ([gestureRecognizer isKindOfClass:[UILongPressGestureRecognizer class]]) {
-        return NO;
+    NSString *clsName = NSStringFromClass(gestureRecognizer.class);
+    if ([gestureRecognizer isKindOfClass:[UIScreenEdgePanGestureRecognizer class]] ||
+        [clsName containsString:@"SystemGesture"]) {
+        return [super gestureRecognizerShouldBegin:gestureRecognizer];
     }
-    return [super gestureRecognizerShouldBegin:gestureRecognizer];
+    return NO;
 }
 
 @end
@@ -419,7 +425,6 @@ static double GBReadDoublePref(CFStringRef key, double fallback) {
     cfg.include_dock = GBReadBoolPref(GBKeyIncludeDock, cfg.include_dock);
     cfg.folder_mini_icons = GBReadBoolPref(GBKeyFolderMiniIcons, cfg.folder_mini_icons);
     cfg.include_app_library = GBReadBoolPref(GBKeyIncludeAppLibrary, cfg.include_app_library);
-    cfg.app_library_all_apps = GBReadBoolPref(GBKeyAppLibraryAllApps, cfg.app_library_all_apps);
     cfg.finger_gravity = GBReadBoolPref(GBKeyFingerGravity, cfg.finger_gravity);
     cfg.finger_force = GBReadDoublePref(GBKeyFingerForce, cfg.finger_force);
     cfg.touch_mode = (GBTouchMode)GBReadIntPref(GBKeyTouchMode, cfg.touch_mode);
@@ -2821,6 +2826,95 @@ static NSString *GBPointerKey(id obj) {
     };
 }
 
+- (CGPoint)nonOverlappingSpawnCenterForPreferredPoint:(CGPoint)preferred
+                                              size:(CGFloat)size
+                                            bounds:(CGRect)bounds
+                                       placedRects:(NSMutableArray<NSValue *> *)placedRects {
+    CGFloat half = size * 0.5;
+    CGFloat minCx = CGRectGetMinX(bounds) + half + 1.0;
+    CGFloat maxCx = CGRectGetMaxX(bounds) - half - 1.0;
+    CGFloat minCy = CGRectGetMinY(bounds) + half + 1.0;
+    CGFloat maxCy = CGRectGetMaxY(bounds) - half - 1.0;
+    if (minCx > maxCx) {
+        minCx = maxCx = CGRectGetMidX(bounds);
+    }
+    if (minCy > maxCy) {
+        minCy = maxCy = CGRectGetMidY(bounds);
+    }
+
+    CGPoint (^clampCenter)(CGPoint) = ^CGPoint(CGPoint pt) {
+        return CGPointMake(MIN(MAX(pt.x, minCx), maxCx), MIN(MAX(pt.y, minCy), maxCy));
+    };
+    double (^overlapAreaAt)(CGPoint) = ^double(CGPoint pt) {
+        CGRect cand = CGRectMake(pt.x - half, pt.y - half, size, size);
+        double total = 0.0;
+        for (NSValue *val in placedRects) {
+            CGRect r = [val CGRectValue];
+            CGRect inter = CGRectIntersection(cand, r);
+            if (!CGRectIsEmpty(inter)) {
+                total += (double)inter.size.width * (double)inter.size.height;
+            }
+        }
+        return total;
+    };
+
+    CGPoint start = clampCenter(preferred);
+    CGPoint bestCenter = start;
+    double bestOverlap = overlapAreaAt(start);
+    if (bestOverlap <= 0.1) {
+        [placedRects addObject:[NSValue valueWithCGRect:CGRectMake(start.x - half, start.y - half, size, size)]];
+        return start;
+    }
+
+    CGFloat ringStep = MAX(size * 0.65, 16.0);
+    for (int ring = 1; ring <= 4; ring++) {
+        int steps = 8 * ring;
+        CGFloat radius = (CGFloat)ring * ringStep;
+        for (int s = 0; s < steps; s++) {
+            double theta = ((double)s / (double)steps) * (2.0 * M_PI);
+            CGPoint cand = clampCenter(CGPointMake(start.x + (CGFloat)(cos(theta) * radius),
+                                                   start.y + (CGFloat)(sin(theta) * radius)));
+            double ov = overlapAreaAt(cand);
+            if (ov <= 0.1) {
+                [placedRects addObject:[NSValue valueWithCGRect:CGRectMake(cand.x - half, cand.y - half, size, size)]];
+                return cand;
+            }
+            if (ov < bestOverlap) {
+                bestOverlap = ov;
+                bestCenter = cand;
+            }
+        }
+    }
+
+    CGFloat gridStep = MAX(size * 0.85, 18.0);
+    BOOL preferBottom = (start.y > CGRectGetMidY(bounds));
+    int rows = MAX(1, (int)floor((maxCy - minCy) / gridStep) + 1);
+    int cols = MAX(1, (int)floor((maxCx - minCx) / gridStep) + 1);
+    for (int ri = 0; ri < rows; ri++) {
+        CGFloat y = preferBottom ? (maxCy - (CGFloat)ri * gridStep) : (minCy + (CGFloat)ri * gridStep);
+        if (y < minCy) y = minCy;
+        if (y > maxCy) y = maxCy;
+        CGFloat stagger = (ri % 2 == 1) ? (gridStep * 0.5) : 0.0;
+        for (int ci = 0; ci < cols; ci++) {
+            CGFloat x = minCx + stagger + (CGFloat)ci * gridStep;
+            if (x > maxCx) continue;
+            CGPoint cand = CGPointMake(x, y);
+            double ov = overlapAreaAt(cand);
+            if (ov <= 0.1) {
+                [placedRects addObject:[NSValue valueWithCGRect:CGRectMake(cand.x - half, cand.y - half, size, size)]];
+                return cand;
+            }
+            if (ov < bestOverlap) {
+                bestOverlap = ov;
+                bestCenter = cand;
+            }
+        }
+    }
+
+    [placedRects addObject:[NSValue valueWithCGRect:CGRectMake(bestCenter.x - half, bestCenter.y - half, size, size)]];
+    return bestCenter;
+}
+
 - (BOOL)activateIfPossible {
     if (_active) return YES;
 
@@ -3349,24 +3443,38 @@ static NSString *GBPointerKey(id obj) {
                 [extraMiniSpecs removeObjectsInRange:NSMakeRange(miniBudget, extraMiniSpecs.count - miniBudget)];
             }
 
-            // Pass 3A: Spawn off-screen / un-snapshotted big apps at full icon size
+            // Pass 3A & 3B: Unified airspace budget (~44% filled) + non-overlapping placement
+            CGRect spawnBounds = CGRectMake(minX, minY, maxX - minX, maxY - minY);
+            NSMutableArray<NSValue *> *placedRects =
+                [NSMutableArray arrayWithCapacity:(fullItems.count + miniItems.count +
+                                                   extraBigSpecs.count + extraMiniSpecs.count)];
+            for (NSDictionary *item in fullItems) {
+                if (item[@"frame"]) [placedRects addObject:item[@"frame"]];
+            }
+            for (NSDictionary *item in miniItems) {
+                if (item[@"frame"]) [placedRects addObject:item[@"frame"]];
+            }
+
             double stageArea = (double)(maxX - minX) * (double)(maxY - minY);
+            double remainingArea = (stageArea > 0.0) ? fmax(0.0, stageArea * 0.44 - occupiedArea) : 0.0;
+            double weightedCount = (double)extraBigSpecs.count * 2.2 + (double)extraMiniSpecs.count * 1.0;
+
             if (extraBigSpecs.count > 0) {
                 double measuredFullSize = (fullSizeCount > 0) ? (fullSizeSum / (double)fullSizeCount) : 60.0;
                 CGFloat extraBigSize = (CGFloat)fmin(68.0, fmax(44.0, measuredFullSize));
                 if (stageArea > 0.0) {
-                    double maxBigArea = stageArea * 0.55 - occupiedArea;
-                    if (maxBigArea > 0.0) {
-                        double fitSize = sqrt(maxBigArea / (double)extraBigSpecs.count);
+                    double bigBudgetArea = remainingArea * (((double)extraBigSpecs.count * 2.2) / fmax(1.0, weightedCount));
+                    if (bigBudgetArea > 0.0) {
+                        double fitSize = sqrt(bigBudgetArea / (double)extraBigSpecs.count);
                         if (fitSize < (double)extraBigSize) {
-                            extraBigSize = (CGFloat)fmax(42.0, fitSize);
+                            extraBigSize = (CGFloat)fmax(32.0, fitSize);
                         }
                     } else {
-                        extraBigSize = 42.0;
+                        extraBigSize = 32.0;
                     }
                 }
                 CGFloat half = extraBigSize * 0.5;
-                CGFloat pitch = extraBigSize + 6.0;
+                CGFloat pitch = extraBigSize + 8.0;
                 NSUInteger colsAcross = MAX((NSUInteger)3, (NSUInteger)floor((maxX - minX - 8.0) / pitch));
                 NSUInteger topIdx = 0;
                 NSUInteger bottomIdx = 0;
@@ -3374,7 +3482,7 @@ static NSString *GBPointerKey(id obj) {
                 for (NSDictionary *spec in extraBigSpecs) {
                     id appIcon = spec[@"icon"];
                     NSInteger originKind = [spec[@"originKind"] integerValue];
-                    CGPoint center = CGPointZero;
+                    CGPoint preferred = CGPointZero;
                     CGPoint impulse = CGPointZero;
                     CGFloat omega = 0.0;
 
@@ -3382,30 +3490,28 @@ static NSString *GBPointerKey(id obj) {
                         NSUInteger col = topIdx % colsAcross;
                         NSUInteger row = topIdx / colsAcross;
                         topIdx++;
-                        CGFloat cx = minX + 4.0 + half + (CGFloat)col * pitch;
-                        CGFloat cy = minY + 2.0 + half + (CGFloat)row * pitch;
-                        center = CGPointMake(
-                            MIN(MAX(cx, minX + half), maxX - half),
-                            MIN(MAX(cy, minY + half), maxY - half));
+                        preferred = CGPointMake(minX + 6.0 + half + (CGFloat)col * pitch,
+                                                minY + 4.0 + half + (CGFloat)row * pitch);
                         impulse = CGPointMake(
-                            ((topIdx % 2 == 0) ? 1.0 : -1.0) * (35.0 + (CGFloat)(topIdx % 4) * 20.0),
-                            140.0 + (CGFloat)(topIdx % 4) * 40.0);
-                        omega = ((topIdx % 2 == 0) ? 1.0 : -1.0) * 2.2;
+                            ((topIdx % 2 == 0) ? 1.0 : -1.0) * (30.0 + (CGFloat)(topIdx % 4) * 16.0),
+                            60.0 + (CGFloat)(topIdx % 4) * 26.0);
+                        omega = ((topIdx % 2 == 0) ? 1.0 : -1.0) * 1.8;
                     } else {
                         NSUInteger col = bottomIdx % colsAcross;
                         NSUInteger row = bottomIdx / colsAcross;
                         bottomIdx++;
-                        CGFloat cx = minX + 4.0 + half + (CGFloat)col * pitch;
-                        CGFloat cy = maxY - 2.0 - half - (CGFloat)row * pitch;
-                        center = CGPointMake(
-                            MIN(MAX(cx, minX + half), maxX - half),
-                            MIN(MAX(cy, minY + half), maxY - half));
+                        preferred = CGPointMake(minX + 6.0 + half + (CGFloat)col * pitch,
+                                                maxY - 4.0 - half - (CGFloat)row * pitch);
                         impulse = CGPointMake(
-                            ((bottomIdx % 2 == 0) ? 1.0 : -1.0) * (35.0 + (CGFloat)(bottomIdx % 4) * 25.0),
-                            -(380.0 + (CGFloat)(bottomIdx % 5) * 60.0));
-                        omega = ((bottomIdx % 2 == 0) ? 1.0 : -1.0) * 2.4;
+                            ((bottomIdx % 2 == 0) ? 1.0 : -1.0) * (30.0 + (CGFloat)(bottomIdx % 4) * 20.0),
+                            -(140.0 + (CGFloat)(bottomIdx % 5) * 30.0));
+                        omega = ((bottomIdx % 2 == 0) ? 1.0 : -1.0) * 1.8;
                     }
 
+                    CGPoint center = [self nonOverlappingSpawnCenterForPreferredPoint:preferred
+                                                                                size:extraBigSize
+                                                                              bounds:spawnBounds
+                                                                         placedRects:placedRects];
                     NSDictionary *item = [self makeSyntheticExtraItemForIcon:appIcon
                                                                  folderView:podFolderView
                                                                 iconManager:iconManager
@@ -3423,13 +3529,13 @@ static NSString *GBPointerKey(id obj) {
                 }
             }
 
-            // Pass 3B: Adaptive sizing, layout, rendering, and launch impulses for overflow mini-apps
+            // Pass 3B: Adaptive sizing, non-overlapping layout, and gentler impulses for overflow mini-apps
             if (extraMiniSpecs.count > 0) {
                 double baseMiniSize = (miniSizeCount > 0) ? (miniSizeSum / (double)miniSizeCount) : 26.0;
                 CGFloat extraMiniSize = (CGFloat)gb_library_extra_icon_size(
                     maxX - minX, maxY - minY, occupiedArea, extraMiniSpecs.count, baseMiniSize);
                 CGFloat half = extraMiniSize * 0.5;
-                CGFloat pitch = extraMiniSize + 2.5;
+                CGFloat pitch = extraMiniSize + 4.0;
                 NSUInteger colsAcross = MAX((NSUInteger)4, (NSUInteger)floor((maxX - minX - 8.0) / pitch));
 
                 NSUInteger topIdx = 0;
@@ -3439,7 +3545,7 @@ static NSString *GBPointerKey(id obj) {
                 for (NSDictionary *spec in extraMiniSpecs) {
                     id appIcon = spec[@"icon"];
                     NSInteger originKind = [spec[@"originKind"] integerValue];
-                    CGPoint center = CGPointZero;
+                    CGPoint preferred = CGPointZero;
                     CGPoint impulse = CGPointZero;
                     CGFloat omega = 0.0;
 
@@ -3451,45 +3557,40 @@ static NSString *GBPointerKey(id obj) {
 
                         double radius = (n == 0)
                             ? 0.0
-                            : (pitch * 0.65 + (double)((n - 1) / 6) * pitch * 0.72);
+                            : (pitch * 0.85 + (double)((n - 1) / 6) * pitch * 0.85);
                         double theta = (double)n * 2.3999632297;
-                        CGFloat cx = anchor.x + (CGFloat)(cos(theta) * radius);
-                        CGFloat cy = anchor.y + (CGFloat)(sin(theta) * radius);
-                        center = CGPointMake(
-                            MIN(MAX(cx, minX + half), maxX - half),
-                            MIN(MAX(cy, minY + half), maxY - half));
-                        double speed = 180.0 + (double)(n % 4) * 40.0;
+                        preferred = CGPointMake(anchor.x + (CGFloat)(cos(theta) * radius),
+                                                anchor.y + (CGFloat)(sin(theta) * radius));
+                        double speed = 110.0 + (double)(n % 4) * 32.0;
                         impulse = CGPointMake((CGFloat)(cos(theta) * speed),
-                                              (CGFloat)(sin(theta) * speed - 90.0));
-                        omega = ((n % 2 == 0) ? 1.0 : -1.0) * 3.4;
+                                              (CGFloat)(sin(theta) * speed - 60.0));
+                        omega = ((n % 2 == 0) ? 1.0 : -1.0) * 2.4;
                     } else if (originKind == 1) {
                         NSUInteger col = topIdx % colsAcross;
                         NSUInteger row = topIdx / colsAcross;
                         topIdx++;
-                        CGFloat cx = minX + 4.0 + half + (CGFloat)col * pitch;
-                        CGFloat cy = minY + 2.0 + half + (CGFloat)row * pitch;
-                        center = CGPointMake(
-                            MIN(MAX(cx, minX + half), maxX - half),
-                            MIN(MAX(cy, minY + half), maxY - half));
+                        preferred = CGPointMake(minX + 4.0 + half + (CGFloat)col * pitch,
+                                                minY + 4.0 + half + (CGFloat)row * pitch);
                         impulse = CGPointMake(
-                            ((topIdx % 2 == 0) ? 1.0 : -1.0) * (40.0 + (CGFloat)(topIdx % 4) * 25.0),
-                            160.0 + (CGFloat)(topIdx % 5) * 45.0);
-                        omega = ((topIdx % 2 == 0) ? 1.0 : -1.0) * 2.8;
+                            ((topIdx % 2 == 0) ? 1.0 : -1.0) * (30.0 + (CGFloat)(topIdx % 4) * 20.0),
+                            70.0 + (CGFloat)(topIdx % 5) * 22.0);
+                        omega = ((topIdx % 2 == 0) ? 1.0 : -1.0) * 2.0;
                     } else {
                         NSUInteger col = bottomIdx % colsAcross;
                         NSUInteger row = bottomIdx / colsAcross;
                         bottomIdx++;
-                        CGFloat cx = minX + 4.0 + half + (CGFloat)col * pitch;
-                        CGFloat cy = maxY - 2.0 - half - (CGFloat)row * pitch;
-                        center = CGPointMake(
-                            MIN(MAX(cx, minX + half), maxX - half),
-                            MIN(MAX(cy, minY + half), maxY - half));
+                        preferred = CGPointMake(minX + 4.0 + half + (CGFloat)col * pitch,
+                                                maxY - 4.0 - half - (CGFloat)row * pitch);
                         impulse = CGPointMake(
-                            ((bottomIdx % 2 == 0) ? 1.0 : -1.0) * (35.0 + (CGFloat)(bottomIdx % 5) * 35.0),
-                            -(420.0 + (CGFloat)(bottomIdx % 6) * 65.0));
-                        omega = ((bottomIdx % 2 == 0) ? 1.0 : -1.0) * 3.2;
+                            ((bottomIdx % 2 == 0) ? 1.0 : -1.0) * (30.0 + (CGFloat)(bottomIdx % 5) * 24.0),
+                            -(150.0 + (CGFloat)(bottomIdx % 5) * 28.0));
+                        omega = ((bottomIdx % 2 == 0) ? 1.0 : -1.0) * 2.2;
                     }
 
+                    CGPoint center = [self nonOverlappingSpawnCenterForPreferredPoint:preferred
+                                                                                size:extraMiniSize
+                                                                              bounds:spawnBounds
+                                                                         placedRects:placedRects];
                     NSDictionary *item = [self makeSyntheticExtraItemForIcon:appIcon
                                                                  folderView:podFolderView
                                                                 iconManager:iconManager
@@ -3579,38 +3680,49 @@ static NSString *GBPointerKey(id obj) {
                 [extraIcons addObject:appIcon];
             }
             if (extraIcons.count > 0) {
+                CGRect spawnBounds = CGRectMake(minX, minY, maxX - minX, maxY - minY);
+                NSMutableArray<NSValue *> *placedRects =
+                    [NSMutableArray arrayWithCapacity:(preparedSprites.count + extraIcons.count)];
+                for (NSDictionary *item in preparedSprites) {
+                    if (item[@"frame"]) [placedRects addObject:item[@"frame"]];
+                }
+
                 double measuredFullSize = (fullSizeCount > 0) ? (fullSizeSum / (double)fullSizeCount) : 60.0;
                 CGFloat extraSize = (CGFloat)fmin(68.0, fmax(40.0, measuredFullSize));
                 double stageArea = (double)(maxX - minX) * (double)(maxY - minY);
                 if (stageArea > 0.0) {
-                    double maxBigArea = stageArea * 0.55 - occupiedArea;
+                    double maxBigArea = stageArea * 0.44 - occupiedArea;
                     if (maxBigArea > 0.0) {
                         double fitSize = sqrt(maxBigArea / (double)extraIcons.count);
                         if (fitSize < (double)extraSize) {
-                            extraSize = (CGFloat)fmax(40.0, fitSize);
+                            extraSize = (CGFloat)fmax(34.0, fitSize);
                         }
                     } else {
-                        extraSize = 40.0;
+                        extraSize = 34.0;
                     }
                 }
                 CGFloat half = extraSize * 0.5;
-                CGFloat pitch = extraSize + 6.0;
+                CGFloat pitch = extraSize + 8.0;
                 NSUInteger colsAcross = MAX((NSUInteger)3, (NSUInteger)floor((maxX - minX - 8.0) / pitch));
                 for (NSUInteger k = 0; k < extraIcons.count; k++) {
                     NSUInteger col = k % colsAcross;
                     NSUInteger row = k / colsAcross;
-                    CGFloat cx = MIN(MAX(minX + 4.0 + half + (CGFloat)col * pitch, minX + half), maxX - half);
-                    CGFloat cy = MIN(MAX(maxY - 2.0 - half - (CGFloat)row * pitch, minY + half), maxY - half);
+                    CGPoint preferred = CGPointMake(minX + 6.0 + half + (CGFloat)col * pitch,
+                                                    maxY - 4.0 - half - (CGFloat)row * pitch);
+                    CGPoint center = [self nonOverlappingSpawnCenterForPreferredPoint:preferred
+                                                                                size:extraSize
+                                                                              bounds:spawnBounds
+                                                                         placedRects:placedRects];
                     CGPoint impulse = CGPointMake(
-                        ((k % 2 == 0) ? 1.0 : -1.0) * (35.0 + (CGFloat)(k % 5) * 35.0),
-                        -(380.0 + (CGFloat)(k % 6) * 60.0));
-                    CGFloat omega = ((k % 2 == 0) ? 1.0 : -1.0) * 2.4;
+                        ((k % 2 == 0) ? 1.0 : -1.0) * (30.0 + (CGFloat)(k % 5) * 20.0),
+                        -(140.0 + (CGFloat)(k % 5) * 25.0));
+                    CGFloat omega = ((k % 2 == 0) ? 1.0 : -1.0) * 1.8;
                     NSDictionary *item = [self makeSyntheticExtraItemForIcon:extraIcons[k]
                                                                  folderView:expandedFolderView
                                                                 iconManager:iconManager
                                                             traitCollection:containerView.traitCollection
                                                                displayScale:displayScale
-                                                                     center:CGPointMake(cx, cy)
+                                                                     center:center
                                                                        size:extraSize
                                                                     impulse:impulse
                                                                       omega:omega];
@@ -3938,6 +4050,17 @@ static NSString *GBPointerKey(id obj) {
         }
     }
 
+    if (_touchTracks.count > 0) {
+        CFTimeInterval touchNow = CACurrentMediaTime();
+        for (GBTouchTrack *track in _touchTracks.allValues) {
+            if (track.isFieldActive) {
+                gb_world_set_field_touch(&_world, track.touchId, true,
+                                         track.lastPoint.x, track.lastPoint.y,
+                                         [self fieldStrengthForTrack:track now:touchNow], 44.0);
+            }
+        }
+    }
+
     GBStepResult result = gb_world_step(&_world, dt);
 
     BOOL openedTransaction = NO;
@@ -3987,8 +4110,11 @@ static NSString *GBPointerKey(id obj) {
 
 #pragma mark - GBPhysicsStageDelegate (Multi-Touch Grab, Attract, Repel, Blast, Off, Tap)
 
-- (double)fieldStrengthForTouch:(UITouch *)touch {
-    double forceScale = (touch.force > 0.0) ? (1.0 + touch.force * 0.45) : 1.0;
+- (double)fieldStrengthForTrack:(GBTouchTrack *)track now:(CFTimeInterval)now {
+    CFTimeInterval holdSeconds = (track && now > track.startTime) ? (now - track.startTime) : 0.0;
+    double forceScale = track
+        ? gb_touch_force_scale(track.lastForce, track.maxForce, holdSeconds, track.majorRadius)
+        : 1.30;
     double scale = _config.finger_force * forceScale;
     if (_config.touch_mode == GBTouchModeRepel) {
         return -5500.0 * scale;
@@ -4013,10 +4139,13 @@ static NSString *GBPointerKey(id obj) {
     track.startTime = now;
     track.lastTime = now;
     track.grabbedBodyIndex = NSNotFound;
+    track.lastForce = touch.force;
+    track.maxForce = touch.maximumPossibleForce;
+    track.majorRadius = touch.majorRadius;
 
     if (_config.touch_mode == GBTouchModeTapBlast) {
-        double forceScale = (touch.force > 0.0) ? (1.0 + touch.force * 0.35) : 1.0;
-        gb_world_apply_blast_at(&_world, point.x, point.y, 850.0 * _config.finger_force * forceScale);
+        double blastScale = gb_touch_blast_scale(touch.force, touch.maximumPossibleForce, touch.majorRadius);
+        gb_world_apply_blast_at(&_world, point.x, point.y, 850.0 * _config.finger_force * blastScale);
         if (_config.impact_haptics) {
             [_impactGenerator impactOccurredWithIntensity:0.55];
         }
@@ -4028,12 +4157,14 @@ static NSString *GBPointerKey(id obj) {
             }
             track.grabbedBodyIndex = hit;
         } else if (_config.touch_mode == GBTouchModeGrab && _config.finger_gravity) {
+            track.isFieldActive = YES;
             gb_world_set_field_touch(&_world, touchId, true, point.x, point.y,
-                                     [self fieldStrengthForTouch:touch], 44.0);
+                                     [self fieldStrengthForTrack:track now:now], 44.0);
         }
     } else {
+        track.isFieldActive = YES;
         gb_world_set_field_touch(&_world, touchId, true, point.x, point.y,
-                                 [self fieldStrengthForTouch:touch], 44.0);
+                                 [self fieldStrengthForTrack:track now:now], 44.0);
     }
 
     _touchTracks[@(touchId)] = track;
@@ -4051,13 +4182,17 @@ static NSString *GBPointerKey(id obj) {
     if (travel > track.maxTravel) track.maxTravel = travel;
     track.lastPoint = point;
     track.lastTime = now;
+    track.lastForce = touch.force;
+    track.maxForce = touch.maximumPossibleForce;
+    track.majorRadius = touch.majorRadius;
 
     if (track.isGrabbing) {
         gb_world_move_grab_touch(&_world, touchId, point.x, point.y, dt);
     } else if (_config.touch_mode == GBTouchModeAttract || _config.touch_mode == GBTouchModeRepel ||
                (_config.touch_mode == GBTouchModeGrab && _config.finger_gravity)) {
+        track.isFieldActive = YES;
         gb_world_set_field_touch(&_world, touchId, true, point.x, point.y,
-                                 [self fieldStrengthForTouch:touch], 44.0);
+                                 [self fieldStrengthForTrack:track now:now], 44.0);
     }
 }
 
@@ -4075,11 +4210,27 @@ static NSString *GBPointerKey(id obj) {
     CFTimeInterval now = CACurrentMediaTime();
     CGFloat travel = hypot(point.x - track.startPoint.x, point.y - track.startPoint.y);
     if (travel > track.maxTravel) track.maxTravel = travel;
+    track.isFieldActive = NO;
 
     if (track.isGrabbing) {
         gb_world_end_grab_touch(&_world, touchId);
     }
     gb_world_set_field_touch(&_world, touchId, false, 0.0, 0.0, 0.0, 44.0);
+
+    if (!cancelled && _active &&
+        _config.touch_mode == GBTouchModeGrab &&
+        !track.isGrabbing &&
+        track.grabbedBodyIndex == NSNotFound &&
+        track.maxTravel < 12.0 &&
+        (now - track.startTime) < 0.18 &&
+        _config.wallpaper_tap_trigger == GBWallpaperTapOff) {
+        double blastScale = gb_touch_blast_scale(track.lastForce, track.maxForce, track.majorRadius);
+        gb_world_apply_blast_at(&_world, point.x, point.y, 460.0 * _config.finger_force * blastScale);
+        if (_config.impact_haptics) {
+            [_impactGenerator impactOccurredWithIntensity:0.35];
+        }
+        return;
+    }
 
     if (!cancelled && _active &&
         (_config.touch_mode == GBTouchModeGrab || _config.touch_mode == GBTouchModeOff) &&
@@ -4188,6 +4339,18 @@ static NSString *GBPointerKey(id obj) {
     }
 
     if (_active && _stageView) {
+        if ([gestureRecognizer isKindOfClass:[UILongPressGestureRecognizer class]] &&
+            ![self isStatusBarGestureRecognizer:gestureRecognizer]) {
+            BOOL fieldModeActive = (_config.touch_mode == GBTouchModeAttract ||
+                                    _config.touch_mode == GBTouchModeRepel ||
+                                    (_config.touch_mode == GBTouchModeGrab && _config.finger_gravity));
+            BOOL hasOtherTrigger = (_config.status_bar_trigger != GBStatusBarTriggerOff ||
+                                    _config.shake_to_toggle ||
+                                    _config.wallpaper_tap_trigger != GBWallpaperTapOff);
+            if (fieldModeActive && hasOtherTrigger) {
+                return NO;
+            }
+        }
         CGPoint pt = [touch locationInView:_stageView];
         if (gb_world_hit_test(&_world, pt.x, pt.y) != SIZE_MAX) {
             return NO;

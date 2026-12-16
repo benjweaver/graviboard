@@ -21,10 +21,10 @@ Requires macOS with Xcode, Theos (`~/theos` or `$THEOS`), `ldid`, `shellcheck`, 
 ```sh
 ./scripts/test-core.sh
 ./scripts/build-packages.sh
-./scripts/test-release.sh packages/rootless/dev.benjweaver.graviboard_0.1.3_iphoneos-arm64.deb
+./scripts/test-release.sh packages/rootless/dev.benjweaver.graviboard_0.1.4_iphoneos-arm64.deb
 ```
 
-The rootless `.deb` is written to `packages/rootless/dev.benjweaver.graviboard_0.1.3_iphoneos-arm64.deb`.
+The rootless `.deb` is written to `packages/rootless/dev.benjweaver.graviboard_0.1.4_iphoneos-arm64.deb`.
 
 ## Documentation
 
